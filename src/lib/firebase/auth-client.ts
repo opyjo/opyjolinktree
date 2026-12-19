@@ -10,6 +10,7 @@ import { auth } from "./clientApp";
  */
 export async function getAuthToken(): Promise<string | null> {
   try {
+    if (!auth) return null;
     const currentUser = auth.currentUser;
     if (!currentUser) return null;
 
