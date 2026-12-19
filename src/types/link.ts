@@ -29,6 +29,8 @@ export type Link = {
   vercelProjectId?: string;
   /** Hidden apps are left out of the public index (admins still see them). */
   hidden?: boolean;
+  /** A new Vercel project nobody has approved or hidden yet (it is also hidden). */
+  pending?: boolean;
   createdAt: number;
   updatedAt: number;
   order: number;

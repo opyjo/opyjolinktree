@@ -3,6 +3,8 @@
  *   1. Vercel projects (which apps exist, their live URL and last deploy)
  *   2. The curated registry in src/data/links.ts (names, copy, categories)
  *   3. Firestore records (edits made in the admin UI, hidden flags, extra links)
+ * A Vercel project with neither a curated entry nor a stored record is new:
+ * it stays hidden ("pending") until an admin approves it.
  * Pure functions: no Next.js or Firebase imports.
  */
 
@@ -94,7 +96,11 @@ function chooseUrl(app: VercelApp, storedUrl?: string): string {
   if (!storedUrl) return app.url;
   const stored = normalizeUrl(storedUrl);
   const host = hostOf(stored);
-  if (app.configuredHosts.length === 0) return stored;
+  if (app.configuredHosts.length === 0) {
+    // No project domains reported: keep the stored URL only if it still
+    // points at the current production deployment.
+    return app.hosts.map(hostKey).includes(hostKey(host)) ? stored : app.url;
+  }
   const configured = new Set(app.configuredHosts.map(hostKey));
   if (!configured.has(hostKey(host))) return app.url;
   const appHasCustomDomain = !isVercelHost(hostOf(app.url));
@@ -240,7 +246,13 @@ export function buildDirectory(
       link.pushedAt ??= str(doc.pushedAt);
     }
     link.url = chooseUrl(app, str(doc?.url));
-    link.hidden = doc?.hidden === true;
+
+    // An explicit choice wins. Otherwise a curated entry or a stored record
+    // counts as approval, and anything else is a new project awaiting review.
+    const explicitHidden = typeof doc?.hidden === "boolean" ? doc.hidden : undefined;
+    const approved = Boolean(entry) || Boolean(doc);
+    link.hidden = explicitHidden ?? !approved;
+    if (explicitHidden === undefined && !approved) link.pending = true;
 
     return {
       link,

@@ -121,6 +121,9 @@ export default function EditLinkForm({
           return;
         }
         body = { ...changes, id: link.id, vercelProjectId: link.vercelProjectId };
+        // Saving a synced app records the hide choice, so editing a new
+        // (pending) app never publishes it by accident.
+        if (isVercelApp) body.hidden = hidden;
       }
 
       const method = link ? "PUT" : "POST";
@@ -354,7 +357,11 @@ export default function EditLinkForm({
               onChange={(e) => setHidden(e.target.checked)}
               className="h-4 w-4 accent-[#d94826]"
             />
-            <span>Hide from the public index</span>
+            <span>
+              {link?.pending
+                ? "Hide from the public index (new app, not yet approved)"
+                : "Hide from the public index"}
+            </span>
           </label>
 
           {error && (

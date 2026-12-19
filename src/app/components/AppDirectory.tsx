@@ -171,10 +171,14 @@ export default function AppDirectory({
   const handleToggleHidden = async (link: Link) => {
     const hidden = !link.hidden;
     setLinks((prev) =>
-      prev.map((l) => (l.id === link.id ? { ...l, hidden } : l))
+      prev.map((l) =>
+        l.id === link.id ? { ...l, hidden, pending: false } : l
+      )
     );
     setHiddenCount((count) => Math.max(0, count + (hidden ? 1 : -1)));
-    if (activeApp?.id === link.id) setActiveApp({ ...link, hidden });
+    if (activeApp?.id === link.id) {
+      setActiveApp({ ...link, hidden, pending: false });
+    }
     try {
       const token = await getAuthToken();
       if (!token) throw new Error("Not authenticated");
@@ -197,7 +201,9 @@ export default function AppDirectory({
       showToast(
         hidden
           ? `${link.name} is hidden from the public index`
-          : `${link.name} is visible again`
+          : link.pending
+            ? `${link.name} is approved and now public`
+            : `${link.name} is visible again`
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to update");
@@ -284,6 +290,10 @@ export default function AppDirectory({
 
   const visibleLinks = useMemo(
     () => links.filter((app) => !app.hidden),
+    [links]
+  );
+  const pendingCount = useMemo(
+    () => links.filter((app) => app.pending).length,
     [links]
   );
 
@@ -555,7 +565,17 @@ export default function AppDirectory({
               <span className="hidden text-ink-secondary sm:inline">
                 · Source:{" "}
                 <span className="font-mono">{SOURCE_LABELS[dataSource]}</span>
-                {hiddenCount > 0 && <> · {hiddenCount} hidden</>}
+                {pendingCount > 0 && (
+                  <>
+                    {" · "}
+                    <span className="font-medium text-accent">
+                      {pendingCount} new awaiting approval
+                    </span>
+                  </>
+                )}
+                {hiddenCount - pendingCount > 0 && (
+                  <> · {hiddenCount - pendingCount} hidden</>
+                )}
                 {dataSource !== "vercel" && (
                   <> · Set VERCEL_API_TOKEN to list every Vercel project</>
                 )}

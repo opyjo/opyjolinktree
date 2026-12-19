@@ -18,6 +18,12 @@ const PLACEHOLDER_TITLES = [
   /^react app$/i,
   /^home$/i,
   /^index$/i,
+  /^(sign|log) ?(in|up)$/i,
+  /^login$/i,
+  /^welcome$/i,
+  /^loading\.*$/i,
+  /^untitled$/i,
+  /^(404|page not found)$/i,
 ];
 
 const PLACEHOLDER_DESCRIPTIONS = [
