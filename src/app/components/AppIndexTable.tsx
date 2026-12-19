@@ -78,7 +78,9 @@ export default function AppIndexTable({
               const isPendingDelete = deleteConfirmId === link.id;
               const removeAction = link.vercelProjectId
                 ? link.hidden
-                  ? "Show"
+                  ? link.pending
+                    ? "Approve"
+                    : "Show"
                   : "Hide"
                 : "Delete";
 
@@ -111,8 +113,15 @@ export default function AppIndexTable({
                             title={link.status || "live"}
                           />
                           {link.hidden && (
-                            <span className="shrink-0 rounded border border-hairline bg-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider text-ink-muted">
-                              Hidden
+                            <span
+                              title={link.pending ? "New Vercel project, hidden until you approve it" : "Hidden from the public index"}
+                              className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider ${
+                                link.pending
+                                  ? "border-accent/40 bg-accent-soft text-accent"
+                                  : "border-hairline bg-surface-muted text-ink-muted"
+                              }`}
+                            >
+                              {link.pending ? "New" : "Hidden"}
                             </span>
                           )}
                         </div>
@@ -205,7 +214,9 @@ export default function AppIndexTable({
                           title={
                             removeAction === "Delete"
                               ? "Delete"
-                              : `${removeAction} in the public index`
+                              : removeAction === "Approve"
+                                ? "Approve and show publicly"
+                                : `${removeAction} in the public index`
                           }
                           className={`flex h-7 items-center justify-center rounded-md border px-2 text-[10px] font-medium transition-colors ${
                             isPendingDelete
@@ -217,7 +228,7 @@ export default function AppIndexTable({
                             "Confirm?"
                           ) : removeAction === "Hide" ? (
                             <EyeOffIcon />
-                          ) : removeAction === "Show" ? (
+                          ) : removeAction !== "Delete" ? (
                             <EyeIcon />
                           ) : (
                             <TrashIcon />

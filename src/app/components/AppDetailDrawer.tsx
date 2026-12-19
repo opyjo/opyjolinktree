@@ -65,7 +65,9 @@ export default function AppDetailDrawer({
   const hostname = formatHostname(link.url);
   const removeAction = link.vercelProjectId
     ? link.hidden
-      ? "Show"
+      ? link.pending
+        ? "Approve"
+        : "Show"
       : "Hide"
     : "Delete";
 
@@ -134,7 +136,7 @@ export default function AppDetailDrawer({
                 </h2>
                 {link.hidden && (
                   <span className="rounded border border-hairline bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                    Hidden
+                    {link.pending ? "New · not approved" : "Hidden"}
                   </span>
                 )}
                 {link.featured && (
@@ -297,7 +299,7 @@ export default function AppDetailDrawer({
             >
               {removeAction === "Hide" ? (
                 <EyeOffIcon />
-              ) : removeAction === "Show" ? (
+              ) : removeAction !== "Delete" ? (
                 <EyeIcon />
               ) : (
                 <TrashIcon />
@@ -307,7 +309,9 @@ export default function AppDetailDrawer({
                   ? "Confirm delete"
                   : removeAction === "Delete"
                     ? "Delete"
-                    : `${removeAction} in index`}
+                    : link.pending
+                      ? "Approve & show"
+                      : `${removeAction} in index`}
               </span>
             </button>
           </div>

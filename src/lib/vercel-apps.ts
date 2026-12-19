@@ -19,7 +19,13 @@ export type RawVercelProject = {
   link?: { type?: string; org?: string; repo?: string } | null;
   targets?: Record<
     string,
-    { alias?: string[]; createdAt?: number; readyState?: string } | null
+    {
+      alias?: string[];
+      /** Team-scoped aliases Vercel adds itself; often behind Vercel login. */
+      automaticAliases?: string[];
+      createdAt?: number;
+      readyState?: string;
+    } | null
   >;
   latestDeployments?: Array<{
     target?: string | null;
@@ -130,10 +136,13 @@ export function toVercelApp(project: RawVercelProject): VercelApp | null {
   );
 
   const production = project.targets?.production ?? null;
+  const automatic = new Set(
+    (production?.automaticAliases ?? []).map((a) => String(a).toLowerCase())
+  );
   const deploymentHosts = (production?.alias ?? [])
     .filter((a): a is string => typeof a === "string" && a.length > 0)
     .map((a) => a.toLowerCase())
-    .filter((a) => !a.includes("-git-"));
+    .filter((a) => !a.includes("-git-") && !automatic.has(a));
 
   if (!production && configuredHosts.length === 0) return null;
 

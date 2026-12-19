@@ -97,10 +97,15 @@ Simply visit the site to see all published links. Click any link to navigate to 
 
 ## Vercel Auto-Sync
 
-When `VERCEL_API_TOKEN` is set, the index lists every project in your Vercel
-account that has a production URL. You don't add apps by hand any more: a new
-Vercel project appears within five minutes (or right away with **Refresh from
-Vercel** in the admin toolbar).
+When `VERCEL_API_TOKEN` is set, the index picks up every project in your
+Vercel account that has a production URL, within five minutes (or right away
+with **Refresh from Vercel** in the admin toolbar).
+
+**New projects start hidden.** A project with no curated entry in
+`src/data/links.ts` and no saved record in Firestore is marked **New** and kept
+off the public index until you approve it: sign in, turn on edit mode, and
+click the eye button on its card (or untick "Hide from the public index" in the
+edit form). The admin toolbar shows how many are awaiting approval.
 
 - **Where each field comes from**, highest priority first: edits saved in the
   admin UI (Firestore), the curated entry in `src/data/links.ts`, then Vercel
@@ -110,9 +115,8 @@ Vercel** in the admin toolbar).
   `vercel.app` domain. A saved URL on one of the project's domains (for
   example one with a path) is kept.
 - **Last updated**: the date of the current production deployment.
-- **Hiding apps**: drafts or private client work can be hidden from the public
-  index with the eye button in edit mode, or the "Hide from the public index"
-  box in the edit form. Admins still see hidden apps, marked "Hidden".
+- **Hiding apps**: approved apps can be hidden again the same way. Admins
+  still see hidden apps, marked "Hidden" (or "New" if never approved).
 - **Links that aren't Vercel projects** (such as a GitHub profile) still come
   from Firestore and can be added and deleted as before.
 
