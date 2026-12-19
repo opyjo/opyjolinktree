@@ -7,6 +7,9 @@ export type AppCategory =
 
 export type AppStatus = "live" | "internal" | "legacy";
 
+/** Where the directory list came from: the Vercel API, Firestore, or the static registry. */
+export type LinksSource = "vercel" | "firestore" | "registry";
+
 export type Link = {
   id: string;
   name: string;
@@ -22,6 +25,10 @@ export type Link = {
   featured?: boolean;
   pushedAt?: string;
   monogram?: string;
+  /** Set when the app comes from a project in the Vercel account. */
+  vercelProjectId?: string;
+  /** Hidden apps are left out of the public index (admins still see them). */
+  hidden?: boolean;
   createdAt: number;
   updatedAt: number;
   order: number;

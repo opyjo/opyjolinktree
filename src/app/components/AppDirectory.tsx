@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { APP_CATEGORIES, type Link } from "@/types/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { APP_CATEGORIES, type Link, type LinksSource } from "@/types/link";
 import { PROFILE } from "@/data/links";
 import { useAuth } from "@/lib/context/AuthContext";
 import { getAuthToken } from "@/lib/firebase/auth-client";
@@ -36,19 +36,28 @@ type ViewMode = "grid" | "table";
 
 type AppDirectoryProps = {
   initialLinks: Link[];
-  initialSource: "firestore" | "registry";
+  initialSource: LinksSource;
   initialMissingCount: number;
+  initialHiddenCount: number;
+};
+
+const SOURCE_LABELS: Record<LinksSource, string> = {
+  vercel: "Vercel API (auto-sync)",
+  firestore: "Firestore",
+  registry: "Static Registry",
 };
 
 export default function AppDirectory({
   initialLinks,
   initialSource,
   initialMissingCount,
+  initialHiddenCount,
 }: AppDirectoryProps) {
   const { isAdmin } = useAuth();
   const [links, setLinks] = useState<Link[]>(initialLinks);
   const [dataSource, setDataSource] = useState(initialSource);
   const [missingCount, setMissingCount] = useState(initialMissingCount);
+  const [hiddenCount, setHiddenCount] = useState(initialHiddenCount);
 
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,6 +72,7 @@ export default function AppDirectory({
   const [showForm, setShowForm] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
   const [copiedIndex, setCopiedIndex] = useState(false);
@@ -97,22 +107,101 @@ export default function AppDirectory({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [commandOpen, showForm, activeApp]);
 
-  const fetchLinks = async () => {
+  // Admins also receive apps that are hidden from the public index.
+  const fetchLinks = useCallback(async () => {
     try {
-      const response = await fetch("/api/links", { cache: "no-store" });
+      const token = isAdmin ? await getAuthToken() : null;
+      const response = await fetch(
+        token ? "/api/links?includeHidden=1" : "/api/links",
+        {
+          cache: "no-store",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
+      );
       if (!response.ok) return;
       const sourceHeader = response.headers.get("X-Links-Source");
       const missingHeader = response.headers.get("X-Links-Missing");
+      const hiddenHeader = response.headers.get("X-Links-Hidden");
       const data: Link[] = await response.json();
       setLinks(data);
-      if (sourceHeader === "firestore" || sourceHeader === "registry") {
+      if (
+        sourceHeader === "vercel" ||
+        sourceHeader === "firestore" ||
+        sourceHeader === "registry"
+      ) {
         setDataSource(sourceHeader);
       }
       if (missingHeader !== null) {
         setMissingCount(Number(missingHeader) || 0);
       }
+      if (hiddenHeader !== null) {
+        setHiddenCount(Number(hiddenHeader) || 0);
+      }
     } catch (error) {
       console.error("Failed to refresh applications:", error);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) fetchLinks();
+  }, [isAdmin, fetchLinks]);
+
+  const handleRefreshVercel = async () => {
+    setRefreshing(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error("Not authenticated");
+      const res = await fetch("/api/links/refresh", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Refresh failed");
+      await fetchLinks();
+      showToast("Refreshed from Vercel");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to refresh");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  // Vercel apps can't be deleted here (they come back on the next sync), so
+  // the remove action hides or shows them instead.
+  const handleToggleHidden = async (link: Link) => {
+    const hidden = !link.hidden;
+    setLinks((prev) =>
+      prev.map((l) => (l.id === link.id ? { ...l, hidden } : l))
+    );
+    setHiddenCount((count) => Math.max(0, count + (hidden ? 1 : -1)));
+    if (activeApp?.id === link.id) setActiveApp({ ...link, hidden });
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error("Not authenticated");
+      const res = await fetch("/api/links", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id: link.id,
+          vercelProjectId: link.vercelProjectId,
+          hidden,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Update failed");
+      }
+      showToast(
+        hidden
+          ? `${link.name} is hidden from the public index`
+          : `${link.name} is visible again`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to update");
+      await fetchLinks();
     }
   };
 
@@ -141,6 +230,12 @@ export default function AppDirectory({
   };
 
   const handleDelete = async (linkId: string) => {
+    const target = links.find((l) => l.id === linkId);
+    if (target?.vercelProjectId) {
+      await handleToggleHidden(target);
+      return;
+    }
+
     if (deleteConfirmId !== linkId) {
       setDeleteConfirmId(linkId);
       setTimeout(() => {
@@ -187,7 +282,12 @@ export default function AppDirectory({
     }
   };
 
-  // Derived registry statistics
+  const visibleLinks = useMemo(
+    () => links.filter((app) => !app.hidden),
+    [links]
+  );
+
+  // Derived registry statistics (public apps only)
   const stats = useMemo(() => {
     const categoryCounts = new Map<string, number>();
     let tsCount = 0;
@@ -195,7 +295,7 @@ export default function AppDirectory({
     let latestTs = 0;
     let latestIso: string | undefined;
 
-    for (const app of links) {
+    for (const app of visibleLinks) {
       const cat = app.category || "Utilities";
       categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
       if (app.language === "TypeScript") tsCount += 1;
@@ -208,14 +308,14 @@ export default function AppDirectory({
     }
 
     return {
-      total: links.length,
+      total: visibleLinks.length,
       categoriesCount: categoryCounts.size,
       categoryCounts,
       tsCount,
       jsCount,
       latestDate: formatMonthYear(latestIso, latestTs),
     };
-  }, [links]);
+  }, [visibleLinks]);
 
   const categories = useMemo(() => {
     const present = Array.from(stats.categoryCounts.keys());
@@ -227,8 +327,8 @@ export default function AppDirectory({
   }, [stats.categoryCounts]);
 
   const featuredApps = useMemo(() => {
-    return links.filter((app) => app.featured).slice(0, 4);
-  }, [links]);
+    return visibleLinks.filter((app) => app.featured).slice(0, 4);
+  }, [visibleLinks]);
 
   const filteredLinks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -454,13 +554,26 @@ export default function AppDirectory({
               <span className="font-medium text-ink">Admin workspace</span>
               <span className="hidden text-ink-secondary sm:inline">
                 · Source:{" "}
-                <span className="font-mono">
-                  {dataSource === "firestore" ? "Firestore" : "Static Registry"}
-                </span>
+                <span className="font-mono">{SOURCE_LABELS[dataSource]}</span>
+                {hiddenCount > 0 && <> · {hiddenCount} hidden</>}
+                {dataSource !== "vercel" && (
+                  <> · Set VERCEL_API_TOKEN to list every Vercel project</>
+                )}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {missingCount > 0 && (
+              {dataSource === "vercel" && (
+                <button
+                  type="button"
+                  onClick={handleRefreshVercel}
+                  disabled={refreshing}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-surface px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent hover:text-white disabled:opacity-50"
+                >
+                  <RefreshIcon className={refreshing ? "animate-spin" : ""} />
+                  <span>{refreshing ? "Refreshing…" : "Refresh from Vercel"}</span>
+                </button>
+              )}
+              {dataSource !== "vercel" && missingCount > 0 && (
                 <button
                   type="button"
                   onClick={handleSyncRegistry}
@@ -775,7 +888,7 @@ export default function AppDirectory({
       {/* Command Palette */}
       <CommandPalette
         open={commandOpen}
-        links={links}
+        links={visibleLinks}
         onClose={() => setCommandOpen(false)}
         onSelectApp={(app) => setActiveApp(app)}
         onSetView={setViewMode}

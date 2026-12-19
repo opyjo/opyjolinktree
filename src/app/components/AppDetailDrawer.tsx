@@ -17,6 +17,8 @@ import {
   EditIcon,
   GitHubIcon,
   TrashIcon,
+  EyeIcon,
+  EyeOffIcon,
   VercelMark,
 } from "./Icons";
 
@@ -61,6 +63,11 @@ export default function AppDetailDrawer({
 
   const status = statusText[link.status || "live"];
   const hostname = formatHostname(link.url);
+  const removeAction = link.vercelProjectId
+    ? link.hidden
+      ? "Show"
+      : "Hide"
+    : "Delete";
 
   const handleCopy = async () => {
     const ok = await copyToClipboard(link.url);
@@ -125,6 +132,11 @@ export default function AppDetailDrawer({
                 >
                   {link.name}
                 </h2>
+                {link.hidden && (
+                  <span className="rounded border border-hairline bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                    Hidden
+                  </span>
+                )}
                 {link.featured && (
                   <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-accent">
                     Featured
@@ -283,8 +295,20 @@ export default function AppDetailDrawer({
                   : "border-hairline bg-surface text-ink-secondary hover:border-red-400/50 hover:text-red-600"
               }`}
             >
-              <TrashIcon />
-              <span>{isPendingDelete ? "Confirm delete" : "Delete"}</span>
+              {removeAction === "Hide" ? (
+                <EyeOffIcon />
+              ) : removeAction === "Show" ? (
+                <EyeIcon />
+              ) : (
+                <TrashIcon />
+              )}
+              <span>
+                {isPendingDelete
+                  ? "Confirm delete"
+                  : removeAction === "Delete"
+                    ? "Delete"
+                    : `${removeAction} in index`}
+              </span>
             </button>
           </div>
         )}

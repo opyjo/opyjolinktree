@@ -1,0 +1,195 @@
+/**
+ * Pure helpers for turning Vercel REST API project objects into the
+ * directory's app records. No Next.js imports here, so the logic can be
+ * exercised directly in scripts and tests.
+ */
+
+/** The subset of a `GET /v10/projects` project object that the index reads. */
+export type RawVercelProject = {
+  id: string;
+  name: string;
+  framework?: string | null;
+  /** Domains configured on the project (Settings → Domains). */
+  alias?: Array<{
+    domain?: string;
+    target?: string | null;
+    redirect?: string | null;
+    gitBranch?: string | null;
+  }>;
+  link?: { type?: string; org?: string; repo?: string } | null;
+  targets?: Record<
+    string,
+    { alias?: string[]; createdAt?: number; readyState?: string } | null
+  >;
+  latestDeployments?: Array<{
+    target?: string | null;
+    createdAt?: number;
+  }>;
+  updatedAt?: number;
+};
+
+export type VercelApp = {
+  projectId: string;
+  projectName: string;
+  /** Public production URL: the shortest custom domain, else the shortest vercel.app domain. */
+  url: string;
+  /** Production domains configured on the project. */
+  configuredHosts: string[];
+  /** Every host known to point at this project, used to match existing records. */
+  hosts: string[];
+  framework?: string;
+  repoName?: string;
+  repoUrl?: string;
+  /** When the current production deployment was created (ms since epoch). */
+  deployedAt?: number;
+};
+
+const FRAMEWORK_LABELS: Record<string, string> = {
+  nextjs: "Next.js",
+  vite: "Vite",
+  "create-react-app": "Create React App",
+  remix: "Remix",
+  astro: "Astro",
+  sveltekit: "SvelteKit",
+  "sveltekit-1": "SvelteKit",
+  svelte: "Svelte",
+  nuxtjs: "Nuxt",
+  vue: "Vue",
+  gatsby: "Gatsby",
+  angular: "Angular",
+  hugo: "Hugo",
+  docusaurus: "Docusaurus",
+  "docusaurus-2": "Docusaurus",
+  eleventy: "Eleventy",
+  hono: "Hono",
+  express: "Express",
+  fastapi: "FastAPI",
+  flask: "Flask",
+};
+
+export function frameworkLabel(framework?: string | null): string | undefined {
+  if (!framework) return undefined;
+  return (
+    FRAMEWORK_LABELS[framework] ||
+    framework.charAt(0).toUpperCase() + framework.slice(1)
+  );
+}
+
+/** Lower-cased host without a leading `www.`, for comparing domains. */
+export function hostKey(host: string): string {
+  return host.trim().toLowerCase().replace(/^www\./, "");
+}
+
+export function hostOf(url: string): string {
+  try {
+    const normalized = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    return new URL(normalized).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+export function isVercelHost(host: string): boolean {
+  return host.toLowerCase().endsWith(".vercel.app");
+}
+
+function shortest(hosts: string[]): string | undefined {
+  return [...hosts].sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
+}
+
+/**
+ * Same rule Vercel uses for VERCEL_PROJECT_PRODUCTION_URL: the shortest
+ * production custom domain, or the shortest vercel.app domain if there is none.
+ */
+export function pickProductionHost(hosts: string[]): string | undefined {
+  const custom = hosts.filter((h) => !isVercelHost(h));
+  return shortest(custom.length > 0 ? custom : hosts);
+}
+
+/**
+ * Turns a project into an app record, or null when the project has no
+ * production deployment and no production domain (nothing to link to).
+ */
+export function toVercelApp(project: RawVercelProject): VercelApp | null {
+  if (!project?.id || !project?.name) return null;
+
+  const productionDomains = (project.alias ?? []).filter(
+    (d) =>
+      typeof d?.domain === "string" &&
+      d.domain.length > 0 &&
+      (!d.target || d.target.toUpperCase() === "PRODUCTION")
+  );
+
+  // Domains that serve the app directly (not redirects or branch domains).
+  const configuredHosts = Array.from(
+    new Set(
+      productionDomains
+        .filter((d) => !d.redirect && !d.gitBranch)
+        .map((d) => (d.domain as string).toLowerCase())
+    )
+  );
+
+  const production = project.targets?.production ?? null;
+  const deploymentHosts = (production?.alias ?? [])
+    .filter((a): a is string => typeof a === "string" && a.length > 0)
+    .map((a) => a.toLowerCase())
+    .filter((a) => !a.includes("-git-"));
+
+  if (!production && configuredHosts.length === 0) return null;
+
+  const host = pickProductionHost(
+    configuredHosts.length > 0 ? configuredHosts : deploymentHosts
+  );
+  if (!host) return null;
+
+  const hosts = Array.from(
+    new Set([
+      ...configuredHosts,
+      ...productionDomains.map((d) => (d.domain as string).toLowerCase()),
+      ...deploymentHosts,
+    ])
+  );
+
+  const repo =
+    project.link?.type === "github" && project.link.org && project.link.repo
+      ? {
+          repoName: project.link.repo,
+          repoUrl: `https://github.com/${project.link.org}/${project.link.repo}`,
+        }
+      : {};
+
+  const deployedAt =
+    production?.createdAt ??
+    project.latestDeployments?.find((d) => d.target === "production")
+      ?.createdAt ??
+    project.updatedAt;
+
+  return {
+    projectId: project.id,
+    projectName: project.name,
+    url: `https://${host}`,
+    configuredHosts,
+    hosts,
+    framework: frameworkLabel(project.framework),
+    ...repo,
+    deployedAt,
+  };
+}
+
+const ACRONYMS = new Set([
+  "ai", "api", "aws", "crm", "g1", "gpt", "irap", "llm", "pmp", "pwa", "rca", "seo", "ui", "ux",
+]);
+
+/** "canada-job-market" → "Canada Job Market"; drops a leading "v0-". */
+export function titleFromProjectName(name: string): string {
+  return name
+    .replace(/^v0-/i, "")
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) =>
+      ACRONYMS.has(word.toLowerCase())
+        ? word.toUpperCase()
+        : word.charAt(0).toUpperCase() + word.slice(1)
+    )
+    .join(" ");
+}

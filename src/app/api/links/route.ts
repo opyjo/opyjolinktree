@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/adminApp";
-import { verifyAuthToken, isAdmin } from "@/lib/firebase/auth-server";
+import {
+  verifyAuthToken,
+  isAdmin,
+  isAdminRequest,
+} from "@/lib/firebase/auth-server";
 import { loadLinksFromServer } from "@/lib/links-server";
 import { normalizeUrl } from "@/lib/utils";
 import type { Link, CreateLinkDto, UpdateLinkDto } from "@/types/link";
@@ -22,13 +26,19 @@ function sanitizeStack(stack: unknown): string[] | undefined {
   return undefined;
 }
 
-// GET - Fetch all links (public, falls back to 26-app Vercel registry)
-export async function GET() {
-  const result = await loadLinksFromServer();
+// GET - Fetch all links (public). Admins can add ?includeHidden=1 to also
+// receive apps hidden from the public index.
+export async function GET(request: NextRequest) {
+  const includeHidden =
+    request.nextUrl.searchParams.get("includeHidden") === "1" &&
+    (await isAdminRequest(request));
+  const result = await loadLinksFromServer({ includeHidden });
   return NextResponse.json(result.links, {
     headers: {
+      "Cache-Control": "no-store",
       "X-Links-Source": result.source,
       "X-Links-Missing": String(result.missingFromFirestore),
+      "X-Links-Hidden": String(result.hiddenCount),
     },
   });
 }
@@ -81,6 +91,8 @@ export async function POST(request: NextRequest) {
       pushedAt: body.pushedAt || null,
       monogram: body.monogram?.trim().slice(0, 2).toUpperCase() || null,
       order: Number.isFinite(body.order) ? body.order : 0,
+      hidden: Boolean(body.hidden),
+      vercelProjectId: body.vercelProjectId?.trim() || null,
       createdAt: now,
       updatedAt: now,
     };
@@ -103,6 +115,8 @@ export async function POST(request: NextRequest) {
       pushedAt: (linkData.pushedAt as string | null) || undefined,
       monogram: (linkData.monogram as string | null) || undefined,
       order: linkData.order as number,
+      hidden: Boolean(linkData.hidden),
+      vercelProjectId: (linkData.vercelProjectId as string | null) || undefined,
       createdAt: now,
       updatedAt: now,
     };
@@ -172,6 +186,9 @@ export async function PUT(request: NextRequest) {
         body.monogram?.trim().slice(0, 2).toUpperCase() || null;
     if (body.order !== undefined)
       updateData.order = Number.isFinite(body.order) ? body.order : 0;
+    if (body.hidden !== undefined) updateData.hidden = Boolean(body.hidden);
+    if (body.vercelProjectId !== undefined)
+      updateData.vercelProjectId = body.vercelProjectId?.trim() || null;
 
     await adminDb.collection("links").doc(body.id).set(updateData, {
       merge: true,
