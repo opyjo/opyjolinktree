@@ -14,6 +14,8 @@ import {
   CheckIcon,
   CopyIcon,
   EditIcon,
+  EyeIcon,
+  EyeOffIcon,
   GitHubIcon,
   TrashIcon,
 } from "./Icons";
@@ -50,6 +52,12 @@ export default function LinkCard({
   const status = statusConfig[link.status || "live"];
   const monogram = getMonogram(link);
   const toneClass = getCategoryTone(link.category);
+  // Vercel apps are hidden rather than deleted.
+  const removeAction = link.vercelProjectId
+    ? link.hidden
+      ? "Show"
+      : "Hide"
+    : "Delete";
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -78,7 +86,9 @@ export default function LinkCard({
         isEditMode
           ? "border-accent/40 ring-1 ring-accent/15"
           : "border-hairline"
-      } ${variant === "spotlight" ? "p-5 sm:p-6" : ""}`}
+      } ${variant === "spotlight" ? "p-5 sm:p-6" : ""} ${
+        link.hidden ? "opacity-60" : ""
+      }`}
     >
       <div>
         {/* Top Row: Monogram + Identity + Quick Launch */}
@@ -101,6 +111,11 @@ export default function LinkCard({
                 >
                   {link.name}
                 </h3>
+                {link.hidden && (
+                  <span className="shrink-0 rounded border border-hairline bg-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider text-ink-muted">
+                    Hidden
+                  </span>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-muted">
                 <span className="truncate">{link.category || "App"}</span>
@@ -144,16 +159,30 @@ export default function LinkCard({
                 aria-label={
                   isPendingDelete
                     ? `Confirm delete ${link.name}`
-                    : `Delete ${link.name}`
+                    : `${removeAction} ${link.name}`
                 }
-                title={isPendingDelete ? "Click again to delete" : "Delete"}
+                title={
+                  isPendingDelete
+                    ? "Click again to delete"
+                    : removeAction === "Delete"
+                      ? "Delete"
+                      : `${removeAction} in the public index`
+                }
                 className={`flex h-7 items-center justify-center rounded-md border px-1.5 text-[10px] font-medium transition-colors ${
                   isPendingDelete
                     ? "border-red-500 bg-red-500 text-white"
                     : "border-hairline bg-surface-muted text-ink-secondary hover:border-red-400/50 hover:text-red-600"
                 }`}
               >
-                {isPendingDelete ? "Confirm?" : <TrashIcon />}
+                {isPendingDelete ? (
+                  "Confirm?"
+                ) : removeAction === "Hide" ? (
+                  <EyeOffIcon />
+                ) : removeAction === "Show" ? (
+                  <EyeIcon />
+                ) : (
+                  <TrashIcon />
+                )}
               </button>
             </div>
           ) : (

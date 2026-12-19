@@ -1,94 +1,100 @@
 import { adminDb } from "@/lib/firebase/adminApp";
 import { appLinks, getDefaultLinks } from "@/data/links";
-import { canonicalUrlKey, normalizeUrl } from "@/lib/utils";
-import type { Link } from "@/types/link";
+import { canonicalUrlKey } from "@/lib/utils";
+import {
+  applySiteMeta,
+  buildDirectory,
+  enrichWithRegistry,
+  type LinkDoc,
+} from "@/lib/links-merge";
+import { loadSiteMeta, loadVercelApps } from "@/lib/vercel-server";
+import type { Link, LinksSource } from "@/types/link";
+
+export type { LinksSource };
 
 export type LinksLoadResult = {
   links: Link[];
-  source: "firestore" | "registry";
+  /** "vercel" when the list comes from the Vercel API (auto-sync is on). */
+  source: LinksSource;
+  /** Registry apps not yet copied into Firestore (only without Vercel sync). */
   missingFromFirestore: number;
+  hiddenCount: number;
 };
 
-const catalogByUrl = new Map(
-  appLinks.map((app) => [canonicalUrlKey(app.url), app])
-);
+type DocsResult =
+  | { status: "ok"; docs: LinkDoc[] }
+  | { status: "unconfigured" | "error"; docs: [] };
 
-function enrichWithCatalog(link: Link): Link {
-  const normalizedUrl = normalizeUrl(link.url);
-  const catalogMatch = catalogByUrl.get(canonicalUrlKey(normalizedUrl));
-  if (!catalogMatch) {
+async function loadFirestoreDocs(): Promise<DocsResult> {
+  if (!adminDb) return { status: "unconfigured", docs: [] };
+  try {
+    // No orderBy: Firestore would skip records that have no `order` field.
+    const snapshot = await adminDb.collection("links").get();
     return {
-      ...link,
-      url: normalizedUrl,
-      status: link.status || "live",
-      category: link.category || "Utilities",
+      status: "ok",
+      docs: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as LinkDoc),
     };
+  } catch (error) {
+    console.error("Error loading links from Firestore:", error);
+    return { status: "error", docs: [] };
   }
+}
+
+function finish(
+  links: Link[],
+  source: LinksSource,
+  missingFromFirestore: number,
+  includeHidden: boolean
+): LinksLoadResult {
+  const hiddenCount = links.filter((link) => link.hidden).length;
   return {
-    ...catalogMatch,
-    ...link,
-    url: normalizedUrl,
-    repoUrl: link.repoUrl || catalogMatch.repoUrl,
-    repoName: link.repoName || catalogMatch.repoName,
-    category: link.category || catalogMatch.category,
-    status: link.status || catalogMatch.status,
-    language: link.language || catalogMatch.language,
-    stack: link.stack && link.stack.length > 0 ? link.stack : catalogMatch.stack,
-    pushedAt: link.pushedAt || catalogMatch.pushedAt,
-    monogram: link.monogram || catalogMatch.monogram,
-    featured:
-      link.featured !== undefined ? link.featured : Boolean(catalogMatch.featured),
+    links: includeHidden ? links : links.filter((link) => !link.hidden),
+    source,
+    missingFromFirestore,
+    hiddenCount,
   };
 }
 
-export async function loadLinksFromServer(): Promise<LinksLoadResult> {
-  if (!adminDb) {
-    return {
-      links: getDefaultLinks(),
-      source: "registry",
-      missingFromFirestore: 0,
-    };
+/**
+ * Loads the directory. With VERCEL_API_TOKEN set, every Vercel project with a
+ * production URL is listed and Firestore only adds edits, hidden flags and
+ * extra links. Without it, the list comes from Firestore, or from the static
+ * registry when Firestore is empty or unavailable.
+ */
+export async function loadLinksFromServer({
+  includeHidden = false,
+}: { includeHidden?: boolean } = {}): Promise<LinksLoadResult> {
+  const [apps, firestore] = await Promise.all([loadVercelApps(), loadFirestoreDocs()]);
+
+  if (apps && apps.length > 0) {
+    const entries = buildDirectory(apps, firestore.docs, appLinks);
+    await Promise.all(
+      entries
+        .filter((entry) => entry.app && (entry.wantsName || entry.wantsDescription))
+        .map(async (entry) => applySiteMeta(entry, await loadSiteMeta(entry.link.url)))
+    );
+    return finish(
+      entries.map((entry) => entry.link),
+      "vercel",
+      0,
+      includeHidden
+    );
   }
 
-  try {
-    const snapshot = await adminDb
-      .collection("links")
-      .orderBy("order", "asc")
-      .get();
-
-    if (snapshot.empty) {
-      return {
-        links: getDefaultLinks(),
-        source: "registry",
-        missingFromFirestore: appLinks.length,
-      };
-    }
-
-    const links: Link[] = snapshot.docs.map((doc) => {
-      const data = doc.data() as Omit<Link, "id">;
-      return enrichWithCatalog({
-        id: doc.id,
-        ...data,
-        tag: data.tag || undefined,
-      });
-    });
-
-    const existingKeys = new Set(links.map((item) => canonicalUrlKey(item.url)));
-    const missingFromFirestore = appLinks.filter(
-      (app) => !existingKeys.has(canonicalUrlKey(app.url))
-    ).length;
-
-    return {
-      links,
-      source: "firestore",
-      missingFromFirestore,
-    };
-  } catch (error) {
-    console.error("Error loading links from Firestore, falling back to registry:", error);
-    return {
-      links: getDefaultLinks(),
-      source: "registry",
-      missingFromFirestore: 0,
-    };
+  if (firestore.status !== "ok" || firestore.docs.length === 0) {
+    const missing =
+      firestore.status === "ok" && firestore.docs.length === 0 ? appLinks.length : 0;
+    return finish(getDefaultLinks(), "registry", missing, includeHidden);
   }
+
+  const links = firestore.docs
+    .filter((doc) => typeof doc.url === "string" && doc.url.trim())
+    .map((doc) => enrichWithRegistry(doc, appLinks))
+    .sort((a, b) => a.order - b.order);
+  const existingKeys = new Set(links.map((link) => canonicalUrlKey(link.url)));
+  const missing = appLinks.filter(
+    (app) => !existingKeys.has(canonicalUrlKey(app.url))
+  ).length;
+
+  return finish(links, "firestore", missing, includeHidden);
 }

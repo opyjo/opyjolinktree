@@ -16,6 +16,8 @@ import {
   EditIcon,
   GitHubIcon,
   TrashIcon,
+  EyeIcon,
+  EyeOffIcon,
 } from "./Icons";
 
 type AppIndexTableProps = {
@@ -74,12 +76,19 @@ export default function AppIndexTable({
               const hostname = formatHostname(link.url);
               const isCopied = copiedId === link.id;
               const isPendingDelete = deleteConfirmId === link.id;
+              const removeAction = link.vercelProjectId
+                ? link.hidden
+                  ? "Show"
+                  : "Hide"
+                : "Delete";
 
               return (
                 <tr
                   key={link.id}
                   onClick={() => onSelect(link)}
-                  className="group cursor-pointer transition-colors hover:bg-surface-muted/50"
+                  className={`group cursor-pointer transition-colors hover:bg-surface-muted/50 ${
+                    link.hidden ? "opacity-60" : ""
+                  }`}
                 >
                   <td className="py-3.5 pl-5 pr-3">
                     <div className="flex items-center gap-3">
@@ -101,6 +110,11 @@ export default function AppIndexTable({
                             }`}
                             title={link.status || "live"}
                           />
+                          {link.hidden && (
+                            <span className="shrink-0 rounded border border-hairline bg-surface-muted px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider text-ink-muted">
+                              Hidden
+                            </span>
+                          )}
                         </div>
                         <p className="max-w-[260px] truncate text-[12px] text-ink-muted">
                           {link.description}
@@ -187,14 +201,27 @@ export default function AppIndexTable({
                             e.stopPropagation();
                             onDelete(link.id);
                           }}
-                          aria-label={`Delete ${link.name}`}
+                          aria-label={`${removeAction} ${link.name}`}
+                          title={
+                            removeAction === "Delete"
+                              ? "Delete"
+                              : `${removeAction} in the public index`
+                          }
                           className={`flex h-7 items-center justify-center rounded-md border px-2 text-[10px] font-medium transition-colors ${
                             isPendingDelete
                               ? "border-red-500 bg-red-500 text-white"
                               : "border-hairline text-ink-secondary hover:border-red-400/50 hover:text-red-600"
                           }`}
                         >
-                          {isPendingDelete ? "Confirm?" : <TrashIcon />}
+                          {isPendingDelete ? (
+                            "Confirm?"
+                          ) : removeAction === "Hide" ? (
+                            <EyeOffIcon />
+                          ) : removeAction === "Show" ? (
+                            <EyeIcon />
+                          ) : (
+                            <TrashIcon />
+                          )}
                         </button>
                       </div>
                     ) : (

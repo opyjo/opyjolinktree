@@ -12,6 +12,14 @@ type EditLinkFormProps = {
   onSuccess: () => void;
 };
 
+/** Normalises a field value so unchanged fields compare equal. */
+function comparable(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (Array.isArray(value)) return value.map((v) => String(v).trim()).join(",");
+  if (typeof value === "boolean") return value ? "true" : "";
+  return String(value).trim();
+}
+
 export default function EditLinkForm({
   link,
   nextOrder,
@@ -33,6 +41,8 @@ export default function EditLinkForm({
   );
   const [order, setOrder] = useState(nextOrder);
   const [featured, setFeatured] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const isVercelApp = Boolean(link?.vercelProjectId);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,13 +56,14 @@ export default function EditLinkForm({
       setDescription(link.description);
       setCategory(link.category || "Products");
       setStatus(link.status || "live");
-      setLanguage(link.language || "TypeScript");
+      setLanguage(link.language || "");
       setStackInput((link.stack || []).join(", "));
       setTag(link.tag || "");
       setMonogram(link.monogram || "");
       setPushedAt(link.pushedAt || new Date().toISOString().slice(0, 10));
       setOrder(link.order ?? 0);
       setFeatured(Boolean(link.featured));
+      setHidden(Boolean(link.hidden));
     }
   }, [link]);
 
@@ -78,7 +89,7 @@ export default function EditLinkForm({
         .map((s) => s.trim())
         .filter(Boolean);
 
-      const payload = {
+      const payload: Record<string, unknown> = {
         name,
         url,
         repoUrl: repoUrl || undefined,
@@ -92,10 +103,27 @@ export default function EditLinkForm({
         pushedAt: pushedAt || undefined,
         order,
         featured,
+        hidden,
       };
 
+      let body: Record<string, unknown> = payload;
+      if (link) {
+        // Send only what changed, so fields left alone keep following
+        // Vercel and the curated registry.
+        const changes: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(payload)) {
+          if (key === "pushedAt" && isVercelApp) continue;
+          const before = (link as Record<string, unknown>)[key];
+          if (comparable(value) !== comparable(before)) changes[key] = value ?? "";
+        }
+        if (Object.keys(changes).length === 0) {
+          onClose();
+          return;
+        }
+        body = { ...changes, id: link.id, vercelProjectId: link.vercelProjectId };
+      }
+
       const method = link ? "PUT" : "POST";
-      const body = link ? { ...payload, id: link.id } : payload;
 
       const response = await fetch("/api/links", {
         method,
@@ -147,7 +175,9 @@ export default function EditLinkForm({
               {link ? "Edit application" : "Add application"}
             </h2>
             <p className="mt-0.5 text-xs text-ink-muted">
-              Update metadata in the source-of-truth registry.
+              {isVercelApp
+                ? "Synced from Vercel. Fields you change here override the synced values."
+                : "Update metadata in the source-of-truth registry."}
             </p>
           </div>
           <button
@@ -188,7 +218,9 @@ export default function EditLinkForm({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className={labelClasses}>Live Vercel URL *</label>
+              <label className={labelClasses}>
+                {isVercelApp ? "Live URL (project domain) *" : "Live Vercel URL *"}
+              </label>
               <input
                 type="url"
                 value={url}
@@ -289,7 +321,9 @@ export default function EditLinkForm({
                 type="date"
                 value={pushedAt}
                 onChange={(e) => setPushedAt(e.target.value)}
-                className={`${inputClasses} font-mono text-xs`}
+                disabled={isVercelApp}
+                title={isVercelApp ? "Last production deploy, synced from Vercel" : undefined}
+                className={`${inputClasses} font-mono text-xs disabled:opacity-60`}
               />
             </div>
             <div>
@@ -311,6 +345,16 @@ export default function EditLinkForm({
               className="h-4 w-4 accent-[#d94826]"
             />
             <span>Pin to Flagships spotlight row</span>
+          </label>
+
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-hairline bg-surface-muted/40 px-3 py-2.5 text-xs font-medium text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={hidden}
+              onChange={(e) => setHidden(e.target.checked)}
+              className="h-4 w-4 accent-[#d94826]"
+            />
+            <span>Hide from the public index</span>
           </label>
 
           {error && (

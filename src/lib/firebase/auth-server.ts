@@ -30,3 +30,18 @@ export function isAdmin(email: string | undefined): boolean {
   if (!adminEmail || !email) return false;
   return email === adminEmail;
 }
+
+/**
+ * True when the request carries a valid ID token for the admin account.
+ * Never throws.
+ */
+export async function isAdminRequest(request: Request): Promise<boolean> {
+  const header = request.headers.get("Authorization");
+  if (!header?.startsWith("Bearer ")) return false;
+  try {
+    const decoded = await verifyAuthToken(header.slice("Bearer ".length));
+    return isAdmin(decoded.email);
+  } catch {
+    return false;
+  }
+}

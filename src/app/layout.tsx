@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/context/AuthContext";
-import { appLinks, PROFILE } from "@/data/links";
+import { PROFILE } from "@/data/links";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -22,22 +22,20 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
-const appCount = appLinks.length;
-
 export const metadata: Metadata = {
-  title: `${PROFILE.title} — All ${appCount} Vercel Applications`,
-  description: `The single source of truth for all ${appCount} live Vercel-hosted applications, developer tools, AI platforms, and client sites built by ${PROFILE.name} (${PROFILE.handle}).`,
+  title: `${PROFILE.title} — Every Vercel Application`,
+  description: `The single source of truth for every live Vercel-hosted app (developer tools, AI platforms and client sites) built by ${PROFILE.name} (${PROFILE.handle}).`,
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_BASE_URL || "https://opyjolinktree.vercel.app"
   ),
   openGraph: {
-    title: `${PROFILE.title} — All ${appCount} Vercel Applications`,
+    title: `${PROFILE.title} — Every Vercel Application`,
     description: `Browse every live Vercel deployment, repository, and product shipped by ${PROFILE.name}.`,
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${PROFILE.title} — All ${appCount} Vercel Applications`,
+    title: `${PROFILE.title} — Every Vercel Application`,
     description: `Browse every live Vercel deployment, repository, and product shipped by ${PROFILE.name}.`,
   },
 };

@@ -92,8 +92,37 @@ Simply visit the site to see all published links. Click any link to navigate to 
 2. **Edit Mode**: Click "Edit Links" button to enter edit mode
 3. **Add Link**: Click "+ Add Link" button and fill in the form
 4. **Edit Link**: Click "Edit" on any link card to modify it
-5. **Delete Link**: Click "Delete" on any link card (click twice to confirm)
+5. **Delete Link**: Click "Delete" on any link card (click twice to confirm). Apps synced from Vercel are hidden instead of deleted (see Vercel Auto-Sync)
 6. **Done**: Click "Done Editing" to exit edit mode
+
+## Vercel Auto-Sync
+
+When `VERCEL_API_TOKEN` is set, the index lists every project in your Vercel
+account that has a production URL. You don't add apps by hand any more: a new
+Vercel project appears within five minutes (or right away with **Refresh from
+Vercel** in the admin toolbar).
+
+- **Where each field comes from**, highest priority first: edits saved in the
+  admin UI (Firestore), the curated entry in `src/data/links.ts`, then Vercel
+  itself. For a project with neither, the name and description come from the
+  app's own page title and meta description.
+- **URL**: the project's shortest custom domain, otherwise its shortest
+  `vercel.app` domain. A saved URL on one of the project's domains (for
+  example one with a path) is kept.
+- **Last updated**: the date of the current production deployment.
+- **Hiding apps**: drafts or private client work can be hidden from the public
+  index with the eye button in edit mode, or the "Hide from the public index"
+  box in the edit form. Admins still see hidden apps, marked "Hidden".
+- **Links that aren't Vercel projects** (such as a GitHub profile) still come
+  from Firestore and can be added and deleted as before.
+
+Without a token, or if the Vercel API call fails, the index falls back to
+Firestore, then to the static registry.
+
+To set it up, create a token at <https://vercel.com/account/tokens> scoped to
+the team that owns your projects, then add `VERCEL_API_TOKEN` (and
+`VERCEL_TEAM_ID`) to the project's environment variables in Vercel and
+redeploy.
 
 ## Scripts
 
@@ -125,6 +154,10 @@ NEXT_PUBLIC_ADMIN_EMAIL=
 
 # Base URL
 NEXT_PUBLIC_BASE_URL=
+
+# Vercel auto-sync (optional, server-side only)
+VERCEL_API_TOKEN=
+VERCEL_TEAM_ID=
 ```
 
 ## Security
