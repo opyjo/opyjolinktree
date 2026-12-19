@@ -17,6 +17,7 @@ import CommandPalette from "./CommandPalette";
 import EditLinkForm from "./EditLinkForm";
 import ThemeToggle, { toggleDocumentTheme } from "./ThemeToggle";
 import AuthButton from "./AuthButton";
+import { BrandLogo, BrandMark } from "./BrandLogo";
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -290,20 +291,13 @@ export default function AppDirectory({
       {/* Sticky Top Utility Bar */}
       <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 md:px-8">
-          {/* Wordmark */}
+          {/* Brand Logo */}
           <a
             href="#top"
-            className="flex shrink-0 items-center gap-2.5 text-ink transition-opacity hover:opacity-80"
+            aria-label="Opyjo Index home"
+            className="transition-opacity hover:opacity-80"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-ink font-mono text-[11px] font-semibold tracking-tight text-canvas">
-              OP
-            </span>
-            <span className="font-display text-[17px] font-medium tracking-tight">
-              Opyjo
-            </span>
-            <span className="hidden font-mono text-[11px] text-ink-muted sm:inline">
-              / index
-            </span>
+            <BrandLogo />
           </a>
 
           {/* Center Search Trigger */}
@@ -723,7 +717,8 @@ export default function AppDirectory({
       <footer className="border-t border-hairline">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-5 py-8 text-xs text-ink-muted sm:flex-row sm:items-center md:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-medium text-ink-secondary">
+            <span className="inline-flex items-center gap-2 font-medium text-ink-secondary">
+              <BrandMark className="h-4 w-4" />
               {PROFILE.name}
             </span>
             <span aria-hidden="true">·</span>
