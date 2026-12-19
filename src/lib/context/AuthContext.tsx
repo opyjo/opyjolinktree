@@ -8,12 +8,13 @@ import {
   signOut as firebaseSignOut,
   onAuthStateChanged,
 } from "firebase/auth";
-import { auth } from "../firebase/clientApp";
+import { auth, isFirebaseClientConfigured } from "../firebase/clientApp";
 
 type AuthContextType = {
   user: User | null;
   loading: boolean;
   isAdmin: boolean;
+  isConfigured: boolean;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -22,15 +23,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isFirebaseClientConfigured);
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      setIsAdmin(
-        user?.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL || false
-      );
+    if (!auth) {
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL;
+      setIsAdmin(Boolean(adminEmail && nextUser?.email === adminEmail));
       setLoading(false);
     });
 
@@ -38,27 +42,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInWithGoogle = async () => {
-    try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error("Error signing in with Google:", error);
-      throw error;
+    if (!auth) {
+      throw new Error("Firebase authentication is not configured.");
     }
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
   };
 
   const signOut = async () => {
-    try {
-      await firebaseSignOut(auth);
-    } catch (error) {
-      console.error("Error signing out:", error);
-      throw error;
-    }
+    if (!auth) return;
+    await firebaseSignOut(auth);
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, isAdmin, signInWithGoogle, signOut }}
+      value={{
+        user,
+        loading,
+        isAdmin,
+        isConfigured: isFirebaseClientConfigured,
+        signInWithGoogle,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>

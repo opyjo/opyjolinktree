@@ -1,35 +1,48 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/adminApp";
 import { verifyAuthToken, isAdmin } from "@/lib/firebase/auth-server";
-import { Link, CreateLinkDto, UpdateLinkDto } from "@/types/link";
+import { loadLinksFromServer } from "@/lib/links-server";
+import { normalizeUrl } from "@/lib/utils";
+import type { Link, CreateLinkDto, UpdateLinkDto } from "@/types/link";
 
-// GET - Fetch all links (public)
-export async function GET() {
-  try {
-    const linksSnapshot = await adminDb
-      .collection("links")
-      .orderBy("order", "asc")
-      .get();
-
-    const links: Link[] = linksSnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Link[];
-
-    return NextResponse.json(links);
-  } catch (error) {
-    console.error("Error fetching links:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch links" },
-      { status: 500 }
-    );
+function sanitizeStack(stack: unknown): string[] | undefined {
+  if (Array.isArray(stack)) {
+    return stack
+      .map((s) => String(s).trim())
+      .filter(Boolean)
+      .slice(0, 8);
   }
+  if (typeof stack === "string") {
+    return stack
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+  }
+  return undefined;
 }
 
-// POST - Create new link (authenticated)
+// GET - Fetch all links (public, falls back to 26-app Vercel registry)
+export async function GET() {
+  const result = await loadLinksFromServer();
+  return NextResponse.json(result.links, {
+    headers: {
+      "X-Links-Source": result.source,
+      "X-Links-Missing": String(result.missingFromFirestore),
+    },
+  });
+}
+
+// POST - Create new link (authenticated admin)
 export async function POST(request: NextRequest) {
+  if (!adminDb) {
+    return NextResponse.json(
+      { error: "Firestore is not configured in this environment." },
+      { status: 503 }
+    );
+  }
+
   try {
-    // Verify authentication
     const authHeader = request.headers.get("Authorization");
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -38,15 +51,12 @@ export async function POST(request: NextRequest) {
     const token = authHeader.replace("Bearer ", "");
     const decodedToken = await verifyAuthToken(token);
 
-    // Check if user is admin
     if (!isAdmin(decodedToken.email)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Parse request body
     const body: CreateLinkDto = await request.json();
 
-    // Validate required fields
     if (!body.name || !body.url || !body.description) {
       return NextResponse.json(
         { error: "Missing required fields: name, url, description" },
@@ -54,14 +64,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create link document
     const now = Date.now();
-    const linkData = {
-      name: body.name,
-      url: body.url,
-      description: body.description,
-      tag: body.tag || null,
-      order: body.order || 0,
+    const stack = sanitizeStack(body.stack);
+    const linkData: Record<string, unknown> = {
+      name: body.name.trim(),
+      url: normalizeUrl(body.url),
+      description: body.description.trim(),
+      tag: body.tag?.trim() || null,
+      category: body.category || "Utilities",
+      status: body.status || "live",
+      language: body.language?.trim() || null,
+      repoUrl: body.repoUrl ? normalizeUrl(body.repoUrl) : null,
+      repoName: body.repoName?.trim() || null,
+      stack: stack || [],
+      featured: Boolean(body.featured),
+      pushedAt: body.pushedAt || null,
+      monogram: body.monogram?.trim().slice(0, 2).toUpperCase() || null,
+      order: Number.isFinite(body.order) ? body.order : 0,
       createdAt: now,
       updatedAt: now,
     };
@@ -70,8 +89,22 @@ export async function POST(request: NextRequest) {
 
     const newLink: Link = {
       id: docRef.id,
-      ...linkData,
-      tag: linkData.tag || undefined,
+      name: linkData.name as string,
+      url: linkData.url as string,
+      description: linkData.description as string,
+      category: linkData.category as string,
+      status: linkData.status as Link["status"],
+      tag: (linkData.tag as string | null) || undefined,
+      language: (linkData.language as string | null) || undefined,
+      repoUrl: (linkData.repoUrl as string | null) || undefined,
+      repoName: (linkData.repoName as string | null) || undefined,
+      stack: (linkData.stack as string[]) || [],
+      featured: Boolean(linkData.featured),
+      pushedAt: (linkData.pushedAt as string | null) || undefined,
+      monogram: (linkData.monogram as string | null) || undefined,
+      order: linkData.order as number,
+      createdAt: now,
+      updatedAt: now,
     };
 
     return NextResponse.json(newLink, { status: 201 });
@@ -84,10 +117,16 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PUT - Update existing link (authenticated)
+// PUT - Update existing link (authenticated admin)
 export async function PUT(request: NextRequest) {
+  if (!adminDb) {
+    return NextResponse.json(
+      { error: "Firestore is not configured in this environment." },
+      { status: 503 }
+    );
+  }
+
   try {
-    // Verify authentication
     const authHeader = request.headers.get("Authorization");
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -96,38 +135,49 @@ export async function PUT(request: NextRequest) {
     const token = authHeader.replace("Bearer ", "");
     const decodedToken = await verifyAuthToken(token);
 
-    // Check if user is admin
     if (!isAdmin(decodedToken.email)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Parse request body
     const body: UpdateLinkDto = await request.json();
 
     if (!body.id) {
-      return NextResponse.json(
-        { error: "Missing link ID" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing link ID" }, { status: 400 });
     }
 
-    // Build update data
     const updateData: Record<string, unknown> = {
       updatedAt: Date.now(),
     };
 
-    if (body.name !== undefined) updateData.name = body.name;
-    if (body.url !== undefined) updateData.url = body.url;
-    if (body.description !== undefined) updateData.description = body.description;
-    if (body.tag !== undefined) updateData.tag = body.tag || null;
-    if (body.order !== undefined) updateData.order = body.order;
+    if (body.name !== undefined) updateData.name = body.name.trim();
+    if (body.url !== undefined) updateData.url = normalizeUrl(body.url);
+    if (body.description !== undefined)
+      updateData.description = body.description.trim();
+    if (body.tag !== undefined) updateData.tag = body.tag?.trim() || null;
+    if (body.category !== undefined) updateData.category = body.category;
+    if (body.status !== undefined) updateData.status = body.status;
+    if (body.language !== undefined)
+      updateData.language = body.language?.trim() || null;
+    if (body.repoUrl !== undefined)
+      updateData.repoUrl = body.repoUrl ? normalizeUrl(body.repoUrl) : null;
+    if (body.repoName !== undefined)
+      updateData.repoName = body.repoName?.trim() || null;
+    if (body.stack !== undefined)
+      updateData.stack = sanitizeStack(body.stack) || [];
+    if (body.featured !== undefined) updateData.featured = Boolean(body.featured);
+    if (body.pushedAt !== undefined)
+      updateData.pushedAt = body.pushedAt || null;
+    if (body.monogram !== undefined)
+      updateData.monogram =
+        body.monogram?.trim().slice(0, 2).toUpperCase() || null;
+    if (body.order !== undefined)
+      updateData.order = Number.isFinite(body.order) ? body.order : 0;
 
-    // Update document
-    await adminDb.collection("links").doc(body.id).update(updateData);
+    await adminDb.collection("links").doc(body.id).set(updateData, {
+      merge: true,
+    });
 
-    // Fetch updated document
     const updatedDoc = await adminDb.collection("links").doc(body.id).get();
-
     if (!updatedDoc.exists) {
       return NextResponse.json({ error: "Link not found" }, { status: 404 });
     }
@@ -147,10 +197,16 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-// DELETE - Delete link (authenticated)
+// DELETE - Delete link (authenticated admin)
 export async function DELETE(request: NextRequest) {
+  if (!adminDb) {
+    return NextResponse.json(
+      { error: "Firestore is not configured in this environment." },
+      { status: 503 }
+    );
+  }
+
   try {
-    // Verify authentication
     const authHeader = request.headers.get("Authorization");
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -159,23 +215,17 @@ export async function DELETE(request: NextRequest) {
     const token = authHeader.replace("Bearer ", "");
     const decodedToken = await verifyAuthToken(token);
 
-    // Check if user is admin
     if (!isAdmin(decodedToken.email)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Get link ID from URL search params
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
 
     if (!id) {
-      return NextResponse.json(
-        { error: "Missing link ID" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing link ID" }, { status: 400 });
     }
 
-    // Delete document
     await adminDb.collection("links").doc(id).delete();
 
     return NextResponse.json({ success: true, id });

@@ -10,6 +10,9 @@ import { adminAuth } from "./adminApp";
  * Verify Firebase ID token (server-side only)
  */
 export async function verifyAuthToken(token: string) {
+  if (!adminAuth) {
+    throw new Error("Firebase Admin is not configured");
+  }
   try {
     const decodedToken = await adminAuth.verifyIdToken(token);
     return decodedToken;
@@ -24,5 +27,6 @@ export async function verifyAuthToken(token: string) {
  */
 export function isAdmin(email: string | undefined): boolean {
   const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL;
+  if (!adminEmail || !email) return false;
   return email === adminEmail;
 }

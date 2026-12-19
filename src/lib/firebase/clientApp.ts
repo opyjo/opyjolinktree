@@ -11,29 +11,19 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Validate Firebase configuration
-if (typeof window !== 'undefined') {
-  const missingVars = Object.entries(firebaseConfig)
-    .filter(([_, value]) => !value)
-    .map(([key]) => key);
+export const isFirebaseClientConfigured = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.authDomain &&
+    firebaseConfig.projectId &&
+    firebaseConfig.appId
+);
 
-  if (missingVars.length > 0) {
-    console.error('Missing Firebase configuration:', missingVars);
-    throw new Error(`Missing Firebase config: ${missingVars.join(', ')}`);
-  }
-}
+let app: FirebaseApp | null = null;
+let auth: Auth | null = null;
+let db: Firestore | null = null;
 
-let app: FirebaseApp;
-let auth: Auth;
-let db: Firestore;
-
-// Singleton pattern - initialize only once
-if (getApps().length === 0) {
-  app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  db = getFirestore(app);
-} else {
-  app = getApps()[0];
+if (isFirebaseClientConfigured) {
+  app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
   auth = getAuth(app);
   db = getFirestore(app);
 }
