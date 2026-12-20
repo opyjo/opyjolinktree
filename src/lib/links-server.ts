@@ -8,6 +8,7 @@ import {
   type LinkDoc,
 } from "@/lib/links-merge";
 import { loadSiteMeta, loadVercelApps } from "@/lib/vercel-server";
+import { isSitePrivate } from "@/lib/vercel-apps";
 import type { Link, LinksSource } from "@/types/link";
 
 export type { LinksSource };
@@ -67,7 +68,12 @@ export async function loadLinksFromServer({
   const [apps, firestore] = await Promise.all([loadVercelApps(), loadFirestoreDocs()]);
 
   if (apps && apps.length > 0) {
-    const entries = buildDirectory(apps, firestore.docs, appLinks, CATEGORY_OVERRIDES);
+    // On a private site (Vercel login on every deployment) nobody else can see
+    // the list, so new projects show without waiting for approval.
+    const newAppsVisible = isSitePrivate(apps, process.env.VERCEL_PROJECT_PRODUCTION_URL);
+    const entries = buildDirectory(apps, firestore.docs, appLinks, CATEGORY_OVERRIDES, {
+      newAppsVisible,
+    });
     await Promise.all(
       entries
         .filter((entry) => entry.app && (entry.wantsName || entry.wantsDescription))
