@@ -9,7 +9,7 @@
  */
 
 import type { AppLink } from "@/data/links";
-import type { Link } from "@/types/link";
+import type { AppCategory, Link } from "@/types/link";
 import { canonicalUrlKey, normalizeUrl } from "@/lib/utils";
 import {
   hostKey,
@@ -110,7 +110,11 @@ function chooseUrl(app: VercelApp, storedUrl?: string): string {
 }
 
 /** Legacy behaviour for records with no Vercel project behind them. */
-export function enrichWithRegistry(doc: LinkDoc, registry: AppLink[]): Link {
+export function enrichWithRegistry(
+  doc: LinkDoc,
+  registry: AppLink[],
+  categories: CategoryOverrides = {}
+): Link {
   const url = normalizeUrl(str(doc.url) || "");
   const match = registry.find(
     (entry) => canonicalUrlKey(entry.url) === canonicalUrlKey(url)
@@ -121,7 +125,7 @@ export function enrichWithRegistry(doc: LinkDoc, registry: AppLink[]): Link {
     name: str(doc.name) || match?.name || url,
     url,
     description: str(doc.description) || match?.description || "",
-    category: match?.category || "Utilities",
+    category: match?.category || categories[hostKey(hostOf(url))] || "Utilities",
     status: match?.status || "live",
     createdAt: num(doc.createdAt) ?? 0,
     updatedAt: num(doc.updatedAt) ?? 0,
@@ -135,6 +139,9 @@ export function enrichWithRegistry(doc: LinkDoc, registry: AppLink[]): Link {
 
 type DocMatch = { doc: LinkDoc; rank: number };
 
+/** Project-name or host keyed categories (see CATEGORY_OVERRIDES). */
+export type CategoryOverrides = Record<string, AppCategory>;
+
 /**
  * Pairs every Vercel project with its curated entry and stored record, and
  * returns the rest of the stored records as manual links.
@@ -142,7 +149,8 @@ type DocMatch = { doc: LinkDoc; rank: number };
 export function buildDirectory(
   apps: VercelApp[],
   docs: LinkDoc[],
-  registry: AppLink[]
+  registry: AppLink[],
+  categories: CategoryOverrides = {}
 ): DirectoryEntry[] {
   const appByHost = new Map<string, number>();
   apps.forEach((app, index) => {
@@ -242,6 +250,8 @@ export function buildDirectory(
       overlay(link, entry);
       link.pushedAt ??= entry.pushedAt;
     }
+    const category = categories[app.projectName];
+    if (category) link.category = category;
     if (doc) {
       overlay(link, doc);
       link.pushedAt ??= str(doc.pushedAt);
@@ -266,7 +276,7 @@ export function buildDirectory(
   // Records with no URL only held overrides for a project that is gone.
   for (const doc of unmatched.filter((d) => str(d.url))) {
     entries.push({
-      link: enrichWithRegistry(doc, registry),
+      link: enrichWithRegistry(doc, registry, categories),
       wantsName: false,
       wantsDescription: false,
     });

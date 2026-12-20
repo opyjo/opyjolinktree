@@ -9,6 +9,7 @@ import {
   copyToClipboard,
   formatMonthYear,
   getSortTimestamp,
+  hasCustomDomain,
 } from "@/lib/utils";
 import LinkCard from "./LinkCard";
 import AppIndexTable from "./AppIndexTable";
@@ -31,7 +32,7 @@ import {
   VercelMark,
 } from "./Icons";
 
-type SortMode = "recent" | "featured" | "alpha" | "category";
+type SortMode = "recent" | "featured" | "domain" | "alpha" | "category";
 type ViewMode = "grid" | "table";
 
 type AppDirectoryProps = {
@@ -378,6 +379,15 @@ export default function AppDirectory({
           return getSortTimestamp(b) - getSortTimestamp(a);
         });
         break;
+      case "domain":
+        // Apps on their own domain first, then vercel.app addresses.
+        sorted.sort((a, b) => {
+          const domainDiff =
+            Number(hasCustomDomain(b.url)) - Number(hasCustomDomain(a.url));
+          if (domainDiff !== 0) return domainDiff;
+          return getSortTimestamp(b) - getSortTimestamp(a);
+        });
+        break;
       case "alpha":
         sorted.sort((a, b) => a.name.localeCompare(b.name));
         break;
@@ -702,6 +712,7 @@ export default function AppDirectory({
               >
                 <option value="recent">Recently updated</option>
                 <option value="featured">Featured first</option>
+                <option value="domain">Own domain first</option>
                 <option value="alpha">Name (A–Z)</option>
                 <option value="category">Category</option>
               </select>

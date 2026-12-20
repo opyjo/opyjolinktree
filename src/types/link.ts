@@ -2,6 +2,7 @@ export type AppCategory =
   | "Products"
   | "AI & Career"
   | "Learning"
+  | "Data & Insights"
   | "Client & Brand"
   | "Utilities";
 
@@ -44,6 +45,7 @@ export const APP_CATEGORIES: AppCategory[] = [
   "Products",
   "AI & Career",
   "Learning",
+  "Data & Insights",
   "Client & Brand",
   "Utilities",
 ];

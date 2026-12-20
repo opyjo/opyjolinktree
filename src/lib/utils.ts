@@ -77,6 +77,8 @@ export function getCategoryTone(category?: string): string {
       return "tone-ai";
     case "Learning":
       return "tone-learning";
+    case "Data & Insights":
+      return "tone-data";
     case "Client & Brand":
       return "tone-brand";
     case "Utilities":
@@ -84,6 +86,15 @@ export function getCategoryTone(category?: string): string {
     default:
       return "tone-default";
   }
+}
+
+/** Hosts that are not apps in their own right (profile links and the like). */
+const NON_APP_HOSTS = new Set(["github.com"]);
+
+/** True when the app lives on its own domain rather than a vercel.app address. */
+export function hasCustomDomain(url: string): boolean {
+  const host = formatHostname(url).toLowerCase();
+  return Boolean(host) && !host.endsWith(".vercel.app") && !NON_APP_HOSTS.has(host);
 }
 
 export function getSortTimestamp(link: Link): number {
