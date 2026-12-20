@@ -14,6 +14,7 @@ import { canonicalUrlKey, normalizeUrl } from "@/lib/utils";
 import {
   hostKey,
   hostOf,
+  isDeploymentUrlFor,
   isVercelHost,
   titleFromProjectName,
   type VercelApp,
@@ -97,9 +98,9 @@ function chooseUrl(app: VercelApp, storedUrl?: string): string {
   const stored = normalizeUrl(storedUrl);
   const host = hostOf(stored);
   if (app.configuredHosts.length === 0) {
-    // No project domains reported: keep the stored URL only if it still
-    // points at the current production deployment.
-    return app.hosts.map(hostKey).includes(hostKey(host)) ? stored : app.url;
+    // Vercel reported no project domains, so app.url is only a best guess:
+    // replace the stored URL only when it is an old one-off deployment URL.
+    return isDeploymentUrlFor(host, app.projectName) ? app.url : stored;
   }
   const configured = new Set(app.configuredHosts.map(hostKey));
   if (!configured.has(hostKey(host))) return app.url;

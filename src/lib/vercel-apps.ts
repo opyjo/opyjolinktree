@@ -139,10 +139,16 @@ export function toVercelApp(project: RawVercelProject): VercelApp | null {
   const automatic = new Set(
     (production?.automaticAliases ?? []).map((a) => String(a).toLowerCase())
   );
-  const deploymentHosts = (production?.alias ?? [])
+  const productionAliases = (production?.alias ?? [])
     .filter((a): a is string => typeof a === "string" && a.length > 0)
-    .map((a) => a.toLowerCase())
-    .filter((a) => !a.includes("-git-") && !automatic.has(a));
+    .map((a) => a.toLowerCase());
+  const branchAliases = productionAliases.filter((a) => a.includes("-git-"));
+  const deploymentHosts = productionAliases.filter(
+    (a) =>
+      !a.includes("-git-") &&
+      !automatic.has(a) &&
+      !isTeamScopedAlias(a, project.name, branchAliases)
+  );
 
   if (!production && configuredHosts.length === 0) return null;
 
@@ -188,6 +194,32 @@ export function toVercelApp(project: RawVercelProject): VercelApp | null {
 const ACRONYMS = new Set([
   "ai", "api", "aws", "crm", "g1", "gpt", "irap", "llm", "pmp", "pwa", "rca", "seo", "ui", "ux",
 ]);
+
+/**
+ * Vercel gives every project a team-scoped alias, <project>-<team>.vercel.app,
+ * next to branch aliases <project>-git-<branch>-<team>.vercel.app. Those can
+ * sit behind Vercel login, so they are never used as the public URL.
+ */
+export function isTeamScopedAlias(
+  host: string,
+  projectName: string,
+  branchAliases: string[]
+): boolean {
+  const prefix = `${projectName.toLowerCase()}-`;
+  if (!host.startsWith(prefix)) return false;
+  const teamPart = host.slice(prefix.length);
+  return branchAliases.some((b) => b.endsWith(`-${teamPart}`));
+}
+
+/** A one-off deployment URL: <project>-<9-character hash>-<team>.vercel.app. */
+export function isDeploymentUrlFor(host: string, projectName: string): boolean {
+  const prefix = `${projectName.toLowerCase()}-`;
+  return (
+    isVercelHost(host) &&
+    host.startsWith(prefix) &&
+    /^[a-z0-9]{9}-/.test(host.slice(prefix.length))
+  );
+}
 
 /** "canada-job-market" → "Canada Job Market"; drops a leading "v0-". */
 export function titleFromProjectName(name: string): string {
