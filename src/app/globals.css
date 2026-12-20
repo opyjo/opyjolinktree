@@ -27,6 +27,8 @@
   --tone-ai-fg: #9a3412;
   --tone-learning-bg: #edf4ef;
   --tone-learning-fg: #1e5638;
+  --tone-data-bg: #eef0f8;
+  --tone-data-fg: #33407a;
   --tone-brand-bg: #f3f0ea;
   --tone-brand-fg: #514231;
   --tone-utilities-bg: #f0f1f4;
@@ -57,6 +59,8 @@
   --tone-ai-fg: #f4a48e;
   --tone-learning-bg: rgba(74, 168, 120, 0.14);
   --tone-learning-fg: #9fd8b9;
+  --tone-data-bg: rgba(120, 136, 220, 0.14);
+  --tone-data-fg: #b9c3f2;
   --tone-brand-bg: rgba(196, 174, 145, 0.14);
   --tone-brand-fg: #dfd1bd;
   --tone-utilities-bg: rgba(160, 168, 184, 0.14);
@@ -122,6 +126,10 @@ img {
 .tone-learning {
   background-color: var(--tone-learning-bg);
   color: var(--tone-learning-fg);
+}
+.tone-data {
+  background-color: var(--tone-data-bg);
+  color: var(--tone-data-fg);
 }
 .tone-brand {
   background-color: var(--tone-brand-bg);

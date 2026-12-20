@@ -470,6 +470,53 @@ export const appLinks: AppLink[] = [
   },
 ];
 
+/**
+ * Categories for apps that have no curated entry above, keyed by Vercel
+ * project name, or by host for older links with no project behind them.
+ * This only sets the category: it does not approve (publish) a new app.
+ * A category chosen in the admin edit form still wins.
+ */
+export const CATEGORY_OVERRIDES: Record<string, AppCategory> = {
+  // Data & Insights: the Canada public-data apps
+  "canada-pulse": "Data & Insights",
+  "canada-prices": "Data & Insights",
+  "canada-job-market": "Data & Insights",
+  "canada-economic-cycles": "Data & Insights",
+  "canada-population-flows": "Data & Insights",
+  "canada-business-survival": "Data & Insights",
+  "canada-business-grants": "Data & Insights",
+  "canada-real-estate-history": "Data & Insights",
+  "canada-tutoring-market": "Data & Insights",
+  "canadian-edtech-intelligence": "Data & Insights",
+  "homes-vs-stocks": "Data & Insights",
+
+  // Learning
+  "kids-learn-ai": "Learning",
+  brightwick: "Learning",
+  northstem: "Learning",
+  "canadian-citizenship-quiz-app": "Learning",
+  "pmp-study-guide": "Learning",
+  "blanking-active-vocabulary": "Learning",
+  "mind-spark": "Learning",
+  "v0-general-knowledge-app": "Learning",
+  "v0-smart-teacher-platform": "Learning",
+
+  // AI & Career
+  "career-intelligence": "AI & Career",
+  "frontend-interview": "AI & Career",
+  "interview-helper": "AI & Career",
+  "job-search-tracker": "AI & Career",
+  "agency-job-finder": "AI & Career",
+  "hybrid-advantage": "AI & Career",
+  "v0-job-search-app": "AI & Career",
+  "v0-job-search-app-one.vercel.app": "AI & Career",
+
+  // Client & Brand: sites built for clients
+  "v0-school-website": "Client & Brand",
+  "v0-tax-accountant-website": "Client & Brand",
+  "v0-felix-visual-studios-website": "Client & Brand",
+};
+
 export function getDefaultLinks(): Link[] {
   return appLinks.map((app) => {
     const timestamp = Date.parse(app.pushedAt) || Date.now();

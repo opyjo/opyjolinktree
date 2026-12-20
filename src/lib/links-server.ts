@@ -1,5 +1,5 @@
 import { adminDb } from "@/lib/firebase/adminApp";
-import { appLinks, getDefaultLinks } from "@/data/links";
+import { appLinks, CATEGORY_OVERRIDES, getDefaultLinks } from "@/data/links";
 import { canonicalUrlKey } from "@/lib/utils";
 import {
   applySiteMeta,
@@ -67,7 +67,7 @@ export async function loadLinksFromServer({
   const [apps, firestore] = await Promise.all([loadVercelApps(), loadFirestoreDocs()]);
 
   if (apps && apps.length > 0) {
-    const entries = buildDirectory(apps, firestore.docs, appLinks);
+    const entries = buildDirectory(apps, firestore.docs, appLinks, CATEGORY_OVERRIDES);
     await Promise.all(
       entries
         .filter((entry) => entry.app && (entry.wantsName || entry.wantsDescription))
@@ -89,7 +89,7 @@ export async function loadLinksFromServer({
 
   const links = firestore.docs
     .filter((doc) => typeof doc.url === "string" && doc.url.trim())
-    .map((doc) => enrichWithRegistry(doc, appLinks))
+    .map((doc) => enrichWithRegistry(doc, appLinks, CATEGORY_OVERRIDES))
     .sort((a, b) => a.order - b.order);
   const existingKeys = new Set(links.map((link) => canonicalUrlKey(link.url)));
   const missing = appLinks.filter(
