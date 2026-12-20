@@ -114,7 +114,8 @@ function chooseUrl(app: VercelApp, storedUrl?: string): string {
 export function enrichWithRegistry(
   doc: LinkDoc,
   registry: AppLink[],
-  categories: CategoryOverrides = {}
+  categories: CategoryOverrides = {},
+  hiddenHosts: string[] = []
 ): Link {
   const url = normalizeUrl(str(doc.url) || "");
   const match = registry.find(
@@ -134,7 +135,11 @@ export function enrichWithRegistry(
   };
   overlay(link, doc);
   if (str(doc.pushedAt)) link.pushedAt = doc.pushedAt as string;
-  link.hidden = doc.hidden === true;
+  // An explicit choice wins; otherwise links on a HIDDEN_HOSTS host are hidden.
+  link.hidden =
+    typeof doc.hidden === "boolean"
+      ? doc.hidden
+      : hiddenHosts.map(hostKey).includes(hostKey(hostOf(url)));
   return link;
 }
 
@@ -155,7 +160,8 @@ export function buildDirectory(
   {
     newAppsVisible = false,
     hiddenProjects = [],
-  }: { newAppsVisible?: boolean; hiddenProjects?: string[] } = {}
+    hiddenHosts = [],
+  }: { newAppsVisible?: boolean; hiddenProjects?: string[]; hiddenHosts?: string[] } = {}
 ): DirectoryEntry[] {
   const hiddenInCode = new Set(hiddenProjects);
   const appByHost = new Map<string, number>();
@@ -287,7 +293,7 @@ export function buildDirectory(
   // Records with no URL only held overrides for a project that is gone.
   for (const doc of unmatched.filter((d) => str(d.url))) {
     entries.push({
-      link: enrichWithRegistry(doc, registry, categories),
+      link: enrichWithRegistry(doc, registry, categories, hiddenHosts),
       wantsName: false,
       wantsDescription: false,
     });
