@@ -270,6 +270,29 @@ export function isDeploymentUrlFor(host: string, projectName: string): boolean {
   );
 }
 
+/**
+ * Addresses to read an app's title and description from, best first: the
+ * link shown, then the project's other production domains (custom ones
+ * first). A just-added domain may not answer yet; an older one usually does.
+ */
+export function siteMetaUrls(app: VercelApp, linkUrl: string, max = 3): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  const add = (url: string) => {
+    const key = hostKey(hostOf(url));
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    urls.push(url);
+  };
+  add(linkUrl);
+  add(app.url);
+  const others = [...app.configuredHosts].sort(
+    (a, b) => Number(isVercelHost(a)) - Number(isVercelHost(b)) || a.length - b.length
+  );
+  for (const host of others) add(`https://${host}`);
+  return urls.slice(0, max);
+}
+
 /** "canada-job-market" → "Canada Job Market"; drops a leading "v0-". */
 export function titleFromProjectName(name: string): string {
   return name
