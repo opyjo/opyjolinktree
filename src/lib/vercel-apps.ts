@@ -116,6 +116,36 @@ export function pickProductionHost(hosts: string[]): string | undefined {
   return shortest(custom.length > 0 ? custom : hosts);
 }
 
+/** One entry of `GET /v9/projects/{id}/domains`. */
+export type RawProjectDomain = {
+  name?: string;
+  redirect?: string | null;
+  gitBranch?: string | null;
+  customEnvironmentId?: string | null;
+  verified?: boolean;
+};
+
+/**
+ * Replaces a project's domain list with the one from the project-domains
+ * endpoint, which is up to date as soon as a domain is added. (The project
+ * list only learns about new domains at the next production deploy.)
+ * Unverified domains are kept for matching but never chosen as the URL.
+ */
+export function applyProjectDomains(
+  project: RawVercelProject,
+  domains: RawProjectDomain[]
+): RawVercelProject {
+  const alias = domains
+    .filter((d) => typeof d.name === "string" && d.name.length > 0 && !d.customEnvironmentId)
+    .map((d) => ({
+      domain: d.name as string,
+      target: "PRODUCTION",
+      redirect: d.redirect ?? (d.verified === false ? "unverified" : null),
+      gitBranch: d.gitBranch ?? null,
+    }));
+  return { ...project, alias };
+}
+
 /**
  * Turns a project into an app record, or null when the project has no
  * production deployment and no production domain (nothing to link to).
