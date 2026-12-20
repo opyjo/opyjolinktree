@@ -9,7 +9,7 @@
  * Pure functions: no Next.js or Firebase imports.
  */
 
-import type { AppLink } from "@/data/links";
+import type { AppLink, ExtraLink } from "@/data/links";
 import type { AppCategory, Link } from "@/types/link";
 import { canonicalUrlKey, normalizeUrl } from "@/lib/utils";
 import {
@@ -161,8 +161,17 @@ export function buildDirectory(
     newAppsVisible = false,
     hiddenProjects = [],
     hiddenHosts = [],
-  }: { newAppsVisible?: boolean; hiddenProjects?: string[]; hiddenHosts?: string[] } = {}
+    featuredProjects = [],
+    extraLinks = [],
+  }: {
+    newAppsVisible?: boolean;
+    hiddenProjects?: string[];
+    hiddenHosts?: string[];
+    featuredProjects?: string[];
+    extraLinks?: ExtraLink[];
+  } = {}
 ): DirectoryEntry[] {
+  const featuredInCode = new Set(featuredProjects);
   const hiddenInCode = new Set(hiddenProjects);
   const appByHost = new Map<string, number>();
   apps.forEach((app, index) => {
@@ -264,6 +273,7 @@ export function buildDirectory(
     }
     const category = categories[app.projectName];
     if (category) link.category = category;
+    if (featuredInCode.has(app.projectName)) link.featured = true;
     if (doc) {
       overlay(link, doc);
       link.pushedAt ??= str(doc.pushedAt);
@@ -290,8 +300,35 @@ export function buildDirectory(
     };
   });
 
+  // Extra links (EXTRA_LINKS); a stored record with the same id or host
+  // supplies admin edits and the hidden flag.
+  const remaining = [...unmatched];
+  for (const extra of extraLinks) {
+    const extraHost = hostKey(hostOf(extra.url));
+    const index = remaining.findIndex((d) => {
+      const url = str(d.url);
+      return d.id === extra.id || (url !== undefined && hostKey(hostOf(url)) === extraHost);
+    });
+    const doc = index >= 0 ? remaining.splice(index, 1)[0] : undefined;
+    const { placeAfter, ...fields } = extra;
+    const link: Link = {
+      ...fields,
+      url: normalizeUrl(extra.url),
+      status: "live",
+      createdAt: num(doc?.createdAt) ?? 0,
+      updatedAt: num(doc?.updatedAt) ?? 0,
+    };
+    if (doc) overlay(link, doc);
+    if (placeAfter && !hasValue(doc?.order)) {
+      const anchor = entries.find((e) => e.app?.projectName === placeAfter);
+      if (anchor) link.order = anchor.link.order + 0.001;
+    }
+    link.hidden = doc?.hidden === true;
+    entries.push({ link, wantsName: false, wantsDescription: false });
+  }
+
   // Records with no URL only held overrides for a project that is gone.
-  for (const doc of unmatched.filter((d) => str(d.url))) {
+  for (const doc of remaining.filter((d) => str(d.url))) {
     entries.push({
       link: enrichWithRegistry(doc, registry, categories, hiddenHosts),
       wantsName: false,
