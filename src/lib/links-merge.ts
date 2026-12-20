@@ -152,8 +152,12 @@ export function buildDirectory(
   docs: LinkDoc[],
   registry: AppLink[],
   categories: CategoryOverrides = {},
-  { newAppsVisible = false }: { newAppsVisible?: boolean } = {}
+  {
+    newAppsVisible = false,
+    hiddenProjects = [],
+  }: { newAppsVisible?: boolean; hiddenProjects?: string[] } = {}
 ): DirectoryEntry[] {
+  const hiddenInCode = new Set(hiddenProjects);
   const appByHost = new Map<string, number>();
   apps.forEach((app, index) => {
     for (const host of app.hosts) {
@@ -263,9 +267,14 @@ export function buildDirectory(
     // An explicit choice wins. Otherwise a curated entry or a stored record
     // counts as approval, and anything else is a new project awaiting review.
     const explicitHidden = typeof doc?.hidden === "boolean" ? doc.hidden : undefined;
-    const approved = newAppsVisible || Boolean(entry) || Boolean(doc);
-    link.hidden = explicitHidden ?? !approved;
-    if (explicitHidden === undefined && !approved) link.pending = true;
+    // Projects listed in HIDDEN_PROJECTS start hidden but are not "new".
+    if (explicitHidden === undefined && hiddenInCode.has(app.projectName)) {
+      link.hidden = true;
+    } else {
+      const approved = newAppsVisible || Boolean(entry) || Boolean(doc);
+      link.hidden = explicitHidden ?? !approved;
+      if (explicitHidden === undefined && !approved) link.pending = true;
+    }
 
     return {
       link,
