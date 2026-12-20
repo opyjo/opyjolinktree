@@ -31,6 +31,8 @@ export type RawVercelProject = {
     target?: string | null;
     createdAt?: number;
   }>;
+  ssoProtection?: { deploymentType?: string | null } | null;
+  passwordProtection?: { deploymentType?: string | null } | null;
   updatedAt?: number;
 };
 
@@ -48,6 +50,8 @@ export type VercelApp = {
   repoUrl?: string;
   /** When the current production deployment was created (ms since epoch). */
   deployedAt?: number;
+  /** True when every deployment, production included, needs a login or password. */
+  fullyProtected?: boolean;
 };
 
 const FRAMEWORK_LABELS: Record<string, string> = {
@@ -188,7 +192,22 @@ export function toVercelApp(project: RawVercelProject): VercelApp | null {
     framework: frameworkLabel(project.framework),
     ...repo,
     deployedAt,
+    fullyProtected:
+      project.ssoProtection?.deploymentType === "all" ||
+      project.passwordProtection?.deploymentType === "all",
   };
+}
+
+/**
+ * Whether the site serving this code is private: its own project (found by
+ * its production host, e.g. VERCEL_PROJECT_PRODUCTION_URL) protects every
+ * deployment. Unknown counts as public, the safe default.
+ */
+export function isSitePrivate(apps: VercelApp[], productionHost?: string): boolean {
+  if (!productionHost) return false;
+  const key = hostKey(productionHost.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
+  const self = apps.find((app) => app.hosts.some((h) => hostKey(h) === key));
+  return self?.fullyProtected === true;
 }
 
 const ACRONYMS = new Set([

@@ -101,11 +101,21 @@ When `VERCEL_API_TOKEN` is set, the index picks up every project in your
 Vercel account that has a production URL, within five minutes (or right away
 with **Refresh from Vercel** in the admin toolbar).
 
-**New projects start hidden.** A project with no curated entry in
-`src/data/links.ts` and no saved record in Firestore is marked **New** and kept
-off the public index until you approve it: sign in, turn on edit mode, and
-click the eye button on its card (or untick "Hide from the public index" in the
-edit form). The admin toolbar shows how many are awaiting approval.
+**New projects and privacy.** What happens to a project with no curated
+entry in `src/data/links.ts` and no saved record in Firestore depends on
+whether the linktree itself is private:
+
+- **Private** (Vercel Authentication or password protection set to *All
+  Deployments* on this project): only your team can open the page, so new
+  projects show straight away.
+- **Public** (anything else): new projects are marked **New** and kept off the
+  index until you approve them. Sign in, turn on edit mode, and click the eye
+  button on the card (or untick "Hide from the public index" in the edit form).
+  The admin toolbar shows how many are awaiting approval.
+
+The page works this out from its own project's settings (found through
+`VERCEL_PROJECT_PRODUCTION_URL`), so making the site public again puts the
+approval step back automatically. Apps you hide yourself stay hidden either way.
 
 - **Where each field comes from**, highest priority first: edits saved in the
   admin UI (Firestore), the curated entry in `src/data/links.ts`, then Vercel

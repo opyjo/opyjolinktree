@@ -3,8 +3,9 @@
  *   1. Vercel projects (which apps exist, their live URL and last deploy)
  *   2. The curated registry in src/data/links.ts (names, copy, categories)
  *   3. Firestore records (edits made in the admin UI, hidden flags, extra links)
- * A Vercel project with neither a curated entry nor a stored record is new:
- * it stays hidden ("pending") until an admin approves it.
+ * A Vercel project with neither a curated entry nor a stored record is new.
+ * On a public site it stays hidden ("pending") until an admin approves it;
+ * on a private site (newAppsVisible) it shows straight away.
  * Pure functions: no Next.js or Firebase imports.
  */
 
@@ -150,7 +151,8 @@ export function buildDirectory(
   apps: VercelApp[],
   docs: LinkDoc[],
   registry: AppLink[],
-  categories: CategoryOverrides = {}
+  categories: CategoryOverrides = {},
+  { newAppsVisible = false }: { newAppsVisible?: boolean } = {}
 ): DirectoryEntry[] {
   const appByHost = new Map<string, number>();
   apps.forEach((app, index) => {
@@ -261,7 +263,7 @@ export function buildDirectory(
     // An explicit choice wins. Otherwise a curated entry or a stored record
     // counts as approval, and anything else is a new project awaiting review.
     const explicitHidden = typeof doc?.hidden === "boolean" ? doc.hidden : undefined;
-    const approved = Boolean(entry) || Boolean(doc);
+    const approved = newAppsVisible || Boolean(entry) || Boolean(doc);
     link.hidden = explicitHidden ?? !approved;
     if (explicitHidden === undefined && !approved) link.pending = true;
 

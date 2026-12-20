@@ -55,7 +55,7 @@ async function fetchVercelApps(): Promise<VercelApp[]> {
   return apps;
 }
 
-const getCachedVercelApps = unstable_cache(fetchVercelApps, ["vercel-apps-v1"], {
+const getCachedVercelApps = unstable_cache(fetchVercelApps, ["vercel-apps-v2"], {
   revalidate: PROJECTS_REVALIDATE_SECONDS,
   tags: [VERCEL_PROJECTS_TAG],
 });
