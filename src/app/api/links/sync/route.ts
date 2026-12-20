@@ -6,7 +6,7 @@ import { canonicalUrlKey } from "@/lib/utils";
 
 /**
  * POST /api/links/sync
- * Admin-only endpoint that adds any missing apps from the 26-app Vercel
+ * Admin-only endpoint that adds any missing apps from the Vercel
  * registry (src/data/links.ts) into Firestore without duplicating existing URLs.
  */
 export async function POST(request: NextRequest) {

@@ -3,6 +3,7 @@ import {
   appLinks,
   CATEGORY_OVERRIDES,
   getDefaultLinks,
+  HIDDEN_HOSTS,
   HIDDEN_PROJECTS,
 } from "@/data/links";
 import { canonicalUrlKey } from "@/lib/utils";
@@ -79,6 +80,7 @@ export async function loadLinksFromServer({
     const entries = buildDirectory(apps, firestore.docs, appLinks, CATEGORY_OVERRIDES, {
       newAppsVisible,
       hiddenProjects: HIDDEN_PROJECTS,
+      hiddenHosts: HIDDEN_HOSTS,
     });
     await Promise.all(
       entries
@@ -101,7 +103,7 @@ export async function loadLinksFromServer({
 
   const links = firestore.docs
     .filter((doc) => typeof doc.url === "string" && doc.url.trim())
-    .map((doc) => enrichWithRegistry(doc, appLinks, CATEGORY_OVERRIDES))
+    .map((doc) => enrichWithRegistry(doc, appLinks, CATEGORY_OVERRIDES, HIDDEN_HOSTS))
     .sort((a, b) => a.order - b.order);
   const existingKeys = new Set(links.map((link) => canonicalUrlKey(link.url)));
   const missing = appLinks.filter(

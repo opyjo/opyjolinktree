@@ -227,7 +227,7 @@ export default function AppDirectory({
       showToast(
         data.added > 0
           ? `Synced ${data.added} Vercel app${data.added === 1 ? "" : "s"} to Firestore`
-          : "All 26 Vercel apps are already synced"
+          : "All registry apps are already in Firestore"
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to sync registry");

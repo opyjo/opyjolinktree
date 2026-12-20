@@ -210,22 +210,6 @@ export const appLinks: AppLink[] = [
     order: 9,
   },
   {
-    id: "aws-study-tracker",
-    name: "Cloudline",
-    url: "https://aws-study-tracker-beta.vercel.app",
-    repoName: "aws-study-tracker",
-    repoUrl: "https://github.com/opyjo/aws-study-tracker",
-    description:
-      "Structured five-stage study timetable for the AWS SAA-C03 exam tracking 124 core hours, topic quizzes, review exams, and readiness milestones.",
-    category: "Learning",
-    status: "live",
-    language: "JavaScript",
-    stack: ["React", "JavaScript", "Study Planner"],
-    pushedAt: "2026-08-03",
-    monogram: "CL",
-    order: 10,
-  },
-  {
     id: "soliloq",
     name: "Still",
     url: "https://soliloq-swart.vercel.app",
@@ -524,6 +508,16 @@ export const CATEGORY_OVERRIDES: Record<string, AppCategory> = {
 export const HIDDEN_PROJECTS: string[] = [
   // Second deployment of MindSpark; the "mind-spark" project is the one listed.
   "v0-general-knowledge-app",
+];
+
+/**
+ * Saved links kept off the index, by host. For links that aren't Vercel
+ * projects, such as old entries whose site no longer exists. Showing one
+ * from the admin UI still overrides this.
+ */
+export const HIDDEN_HOSTS: string[] = [
+  // AWS Study tracker: its Vercel project was deleted, so the link is dead.
+  "aws-study-tracker-beta.vercel.app",
 ];
 
 export function getDefaultLinks(): Link[] {
