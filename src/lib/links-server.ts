@@ -2,6 +2,8 @@ import { adminDb } from "@/lib/firebase/adminApp";
 import {
   appLinks,
   CATEGORY_OVERRIDES,
+  EXTRA_LINKS,
+  FEATURED_PROJECTS,
   getDefaultLinks,
   HIDDEN_HOSTS,
   HIDDEN_PROJECTS,
@@ -81,6 +83,8 @@ export async function loadLinksFromServer({
       newAppsVisible,
       hiddenProjects: HIDDEN_PROJECTS,
       hiddenHosts: HIDDEN_HOSTS,
+      featuredProjects: FEATURED_PROJECTS,
+      extraLinks: EXTRA_LINKS,
     });
     await Promise.all(
       entries

@@ -51,8 +51,6 @@ export const appLinks: AppLink[] = [
     status: "live",
     language: "TypeScript",
     stack: ["Next.js", "TypeScript", "AI SDK", "Radix UI", "Vercel Analytics"],
-    tag: "flagship",
-    featured: true,
     pushedAt: "2026-12-18",
     monogram: "OD",
     order: 0,
@@ -69,8 +67,6 @@ export const appLinks: AppLink[] = [
     status: "live",
     language: "TypeScript",
     stack: ["Next.js", "Supabase", "OpenAI SDK", "Vitest"],
-    tag: "flagship",
-    featured: true,
     pushedAt: "2026-12-15",
     monogram: "G1",
     order: 1,
@@ -88,7 +84,6 @@ export const appLinks: AppLink[] = [
     language: "TypeScript",
     stack: ["Next.js 16", "React 19", "TypeScript", "Tailwind CSS"],
     tag: "new",
-    featured: true,
     pushedAt: "2026-12-08",
     monogram: "AS",
     order: 2,
@@ -105,8 +100,6 @@ export const appLinks: AppLink[] = [
     status: "live",
     language: "TypeScript",
     stack: ["Next.js", "TypeScript", "API Docs", "Interactive Sim"],
-    tag: "flagship",
-    featured: true,
     pushedAt: "2026-12-08",
     monogram: "AE",
     order: 3,
@@ -500,6 +493,54 @@ export const CATEGORY_OVERRIDES: Record<string, AppCategory> = {
   "v0-tax-accountant-website": "Client & Brand",
   "v0-felix-visual-studios-website": "Client & Brand",
 };
+
+/**
+ * Apps pinned to the Flagships row, by Vercel project name. A pin set or
+ * removed in the admin edit form still wins.
+ */
+export const FEATURED_PROJECTS: string[] = ["kids-learn-ai", "brightwick", "northstem"];
+
+/** A link that is always listed though it isn't a project's production URL. */
+export type ExtraLink = {
+  id: string;
+  name: string;
+  url: string;
+  description: string;
+  category: AppCategory;
+  order: number;
+  /** Vercel project name to list this link right after (overrides order). */
+  placeAfter?: string;
+  tag?: string;
+  featured?: boolean;
+  monogram?: string;
+  repoName?: string;
+  repoUrl?: string;
+  language?: string;
+  stack?: string[];
+};
+
+/**
+ * Extra links, such as a staging site on a branch domain. Edits saved in the
+ * admin UI (matched by id or URL) still apply, including hiding.
+ */
+export const EXTRA_LINKS: ExtraLink[] = [
+  {
+    id: "kidslearnai-uat",
+    name: "KidsLearnAI (UAT)",
+    url: "https://uat.kidslearnai.ca",
+    description:
+      "Pre-release testing site for KidsLearnAI, deployed from the uat branch.",
+    category: "Learning",
+    order: 1,
+    placeAfter: "kids-learn-ai",
+    tag: "uat",
+    featured: true,
+    monogram: "KU",
+    repoName: "kids_learn_ai",
+    repoUrl: "https://github.com/opyjo/kids_learn_ai",
+    stack: ["Next.js"],
+  },
+];
 
 /**
  * Vercel projects kept off the index (duplicates and the like), by project
