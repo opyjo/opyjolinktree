@@ -517,6 +517,15 @@ export const CATEGORY_OVERRIDES: Record<string, AppCategory> = {
   "v0-felix-visual-studios-website": "Client & Brand",
 };
 
+/**
+ * Vercel projects kept off the index (duplicates and the like), by project
+ * name. Showing one from the admin UI (eye button) still overrides this.
+ */
+export const HIDDEN_PROJECTS: string[] = [
+  // Second deployment of MindSpark; the "mind-spark" project is the one listed.
+  "v0-general-knowledge-app",
+];
+
 export function getDefaultLinks(): Link[] {
   return appLinks.map((app) => {
     const timestamp = Date.parse(app.pushedAt) || Date.now();

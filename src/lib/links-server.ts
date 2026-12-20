@@ -1,5 +1,10 @@
 import { adminDb } from "@/lib/firebase/adminApp";
-import { appLinks, CATEGORY_OVERRIDES, getDefaultLinks } from "@/data/links";
+import {
+  appLinks,
+  CATEGORY_OVERRIDES,
+  getDefaultLinks,
+  HIDDEN_PROJECTS,
+} from "@/data/links";
 import { canonicalUrlKey } from "@/lib/utils";
 import {
   applySiteMeta,
@@ -73,6 +78,7 @@ export async function loadLinksFromServer({
     const newAppsVisible = isSitePrivate(apps, process.env.VERCEL_PROJECT_PRODUCTION_URL);
     const entries = buildDirectory(apps, firestore.docs, appLinks, CATEGORY_OVERRIDES, {
       newAppsVisible,
+      hiddenProjects: HIDDEN_PROJECTS,
     });
     await Promise.all(
       entries
