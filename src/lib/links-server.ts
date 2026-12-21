@@ -13,10 +13,12 @@ import {
   applySiteMeta,
   buildDirectory,
   enrichWithRegistry,
+  type DirectoryEntry,
   type LinkDoc,
 } from "@/lib/links-merge";
 import { loadSiteMeta, loadVercelApps } from "@/lib/vercel-server";
-import { isSitePrivate } from "@/lib/vercel-apps";
+import { isSitePrivate, siteMetaUrls } from "@/lib/vercel-apps";
+import type { SiteMeta } from "@/lib/site-meta";
 import type { Link, LinksSource } from "@/types/link";
 
 export type { LinksSource };
@@ -47,6 +49,20 @@ async function loadFirestoreDocs(): Promise<DocsResult> {
     console.error("Error loading links from Firestore:", error);
     return { status: "error", docs: [] };
   }
+}
+
+/**
+ * The first useful title/description among the app's addresses. Each address
+ * is cached on its own, so a domain that doesn't answer yet (or at all) is
+ * tried once a day while an older domain fills in.
+ */
+async function firstSiteMeta(entry: DirectoryEntry): Promise<SiteMeta> {
+  if (!entry.app) return {};
+  for (const url of siteMetaUrls(entry.app, entry.link.url)) {
+    const meta = await loadSiteMeta(url);
+    if (meta.name || meta.description) return meta;
+  }
+  return {};
 }
 
 function finish(
@@ -89,7 +105,7 @@ export async function loadLinksFromServer({
     await Promise.all(
       entries
         .filter((entry) => entry.app && (entry.wantsName || entry.wantsDescription))
-        .map(async (entry) => applySiteMeta(entry, await loadSiteMeta(entry.link.url)))
+        .map(async (entry) => applySiteMeta(entry, await firstSiteMeta(entry)))
     );
     return finish(
       entries.map((entry) => entry.link),
